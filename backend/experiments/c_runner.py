@@ -85,19 +85,33 @@ class CStageSupervisor:
         self.stage, self.tree_stopped, self.rows = None, True, []
         self.stop = threading.Event()
         self.publisher_error = None
+        self.observation_failure = None
+        self.observation_lock = threading.Lock()
+        self.last_resource_summary = None
         self.publisher = None
         self.last_observation = time.monotonic()
 
     def health(self):
         self.budget.check(); self.monitor.check_health(); self.evidence.check_health()
-        require(self.publisher_error is None, 'LOCAL_C_OBSERVATION_FAILED')
+        require(self.publisher_error is None, self.publisher_error or 'LOCAL_C_OBSERVATION_FAILED')
         if self.publisher is not None:
             require(self.publisher.is_alive(), 'LOCAL_C_OBSERVATION_STOPPED')
             require(time.monotonic() - self.last_observation <= max(15, self.sample_seconds * 3),
                     'LOCAL_C_OBSERVATION_STALE')
 
     def observation(self, status='running'):
-        summary = self.monitor.summary()
+        try:
+            summary = self.monitor.summary()
+            require(type(summary) is dict, 'LOCAL_C_OBSERVATION_RESOURCE_FAILED')
+        except BaseException:
+            self._observation_failed('resource')
+            raise SupervisionError('LOCAL_C_OBSERVATION_RESOURCE_FAILED') from None
+        self.last_resource_summary = summary
+        return self._snapshot(status, summary)
+
+    def _snapshot(self, status, summary):
+        """Small terminal snapshots must not re-enter a failed resource reader."""
+        summary = summary if type(summary) is dict else {}
         return {'status': status, 'phase': stage_phase(self.stage) if self.stage else 'preflight',
                 'stage': self.stage, 'elapsed_seconds': self.budget.elapsed,
                 'remaining_budget_seconds': self.budget.remaining,
@@ -106,15 +120,34 @@ class CStageSupervisor:
                 'resources': summary.get('latest', {}), 'peaks': summary.get('peaks', {}),
                 **self.identity}
 
+    def _observation_failed(self, component):
+        codes = {'resource': 'LOCAL_C_OBSERVATION_RESOURCE_FAILED',
+                 'evidence': 'LOCAL_C_OBSERVATION_EVIDENCE_FAILED',
+                 'notify': 'LOCAL_C_OBSERVATION_NOTIFY_FAILED'}
+        with self.observation_lock:
+            if self.observation_failure is None:
+                # Only fixed component/code literals cross the evidence/public
+                # boundary. Never copy exception text, paths, argv or attributes.
+                self.observation_failure = {'component': component, 'error_code': codes[component]}
+                self.publisher_error = codes[component]
+
     def _observe(self):
-        try:
-            while not self.stop.wait(self.sample_seconds):
+        while not self.stop.wait(self.sample_seconds):
+            try:
                 value = self.observation()
+            except BaseException:
+                self._observation_failed('resource'); return
+            try:
                 self.evidence.append('resources', value)
+            except BaseException:
+                self._observation_failed('evidence'); return
+            try:
                 self.notify(value)
-                self.last_observation = time.monotonic()
-        except BaseException:
-            self.publisher_error = 'LOCAL_C_OBSERVATION_FAILED'
+            except BaseException:
+                self._observation_failed('notify'); return
+            # Neither a failed C write nor a failed public notification invents
+            # fresh progress. Failure is sticky and remains fail-closed.
+            self.last_observation = time.monotonic()
 
     def run(self, plan):
         result = {'schema_version': '1.0', 'mode': 'local-c-only', 'status': 'incomplete',
@@ -177,8 +210,8 @@ class CStageSupervisor:
                 self.monitor.close()
                 result['resources'] = self.monitor.summary()
                 require(not result['resources'].get('trip'), 'LOCAL_C_RESOURCE_SHUTDOWN_FAILED')
-                require(result['observation_stopped'] and self.publisher_error is None,
-                        'LOCAL_C_OBSERVATION_FAILED')
+                require(result['observation_stopped'], 'LOCAL_C_OBSERVATION_STOPPED')
+                require(self.publisher_error is None, self.publisher_error or 'LOCAL_C_OBSERVATION_FAILED')
                 require(self.tree_stopped, 'LOCAL_C_TREE_STOP_UNCONFIRMED')
             except BaseException as exc:
                 result['shutdown_error'] = error_code(exc)
@@ -187,9 +220,12 @@ class CStageSupervisor:
             result.update(elapsed_seconds=self.budget.elapsed,
                           remaining_budget_seconds=self.budget.remaining,
                           finished_at_utc=datetime.now(timezone.utc).isoformat())
+            if self.observation_failure is not None:
+                result['observation_failure'] = dict(self.observation_failure)
+            result.setdefault('resources', self.last_resource_summary or {})
             # Small independent evidence before any terminal source hashing.
             try:
-                minimal = {**self.observation('stopped'), 'tree_stopped': self.tree_stopped}
+                minimal = {**self._snapshot('stopped', result['resources']), 'tree_stopped': self.tree_stopped}
                 if result.get('error_code'): minimal['error_code'] = result['error_code']
                 self.evidence.finish_terminal(minimal)
                 result['terminal_evidence_confirmed'] = True
@@ -210,17 +246,31 @@ class CStageSupervisor:
                     if result['status'] == 'succeeded':
                         result.update(status='failed', error_code='LOCAL_C_SOURCE_CHANGED')
             try:
-                final = {**self.observation(result['status']), 'tree_stopped': self.tree_stopped}
+                final = {**self._snapshot(result['status'], result['resources']), 'tree_stopped': self.tree_stopped}
                 if result['source_handoff_unchanged'] is not None:
                     final['source_checkpoint_unchanged'] = result['source_handoff_unchanged']
                 if result.get('error_code'): final['error_code'] = result['error_code']
                 self.evidence.write_forensic_summary(final)
+                result['forensic_evidence_confirmed'] = True
+            except BaseException as exc:
+                result['forensic_evidence_confirmed'] = False
+                result['forensic_evidence_error'] = error_code(exc)
+                if result['status'] == 'succeeded':
+                    result.update(status='failed', error_code='LOCAL_C_FORENSIC_EVIDENCE_FAILED')
+            try:
+                self.evidence.close()
+            except BaseException:
+                result['evidence_close_confirmed'] = False
+                if result['status'] == 'succeeded':
+                    result.update(status='failed', error_code='LOCAL_C_EVIDENCE_CLOSE_FAILED')
+            # C evidence/public failures must never suppress this independent,
+            # bounded D-volume terminal attempt or rewrite a failed core success.
+            try:
                 self.persist(self.root / 'reports/c-result.json', result)
             except BaseException as exc:
                 result['result_persistence_error'] = error_code(exc)
                 if result['status'] == 'succeeded':
                     result.update(status='failed', error_code='LOCAL_C_RESULT_PERSISTENCE_FAILED')
-            self.evidence.close()
         return result
 
 
@@ -499,4 +549,7 @@ LOCAL_C_CODES = frozenset({
     'LOCAL_C_PYTHON_DEPENDENCIES_UNAVAILABLE', 'LOCAL_C_RUNTIME_CHANGED_AFTER_ADMISSION',
     'LOCAL_C_RUNTIME_HASH_CHANGED',
     'LOCAL_C_SLEEP_RELEASE_UNCONFIRMED', 'LOCAL_C_FINAL_RECEIPT_UNCONFIRMED',
+    'LOCAL_C_OBSERVATION_RESOURCE_FAILED', 'LOCAL_C_OBSERVATION_EVIDENCE_FAILED',
+    'LOCAL_C_OBSERVATION_NOTIFY_FAILED', 'LOCAL_C_FORENSIC_EVIDENCE_FAILED',
+    'LOCAL_C_EVIDENCE_CLOSE_FAILED',
 })
