@@ -46,6 +46,16 @@ describe("job upload API", () => {
     expect(request).toHaveBeenCalledWith("/api/v1/uploads/quota");
   });
 
+  it("posts the selected task mode and only its requested routes", async () => {
+    const request = vi.fn().mockResolvedValue({});
+    const selection = { task_mode: "selection", branches: ["C", "DA3-Large-1.1"] } as const;
+    await submitUpload(request, upload.upload_id, { ...selection, branches: [...selection.branches] });
+    expect(request).toHaveBeenCalledWith(`/api/v1/uploads/${upload.upload_id}/submit`, {
+      method: "POST",
+      body: JSON.stringify(selection),
+    });
+  });
+
   it("sends an image as multipart form data", async () => {
     const request = vi.fn().mockResolvedValue(upload);
     const file = new File([new Uint8Array([1, 2, 3])], "camera.png", {

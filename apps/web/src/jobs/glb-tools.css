@@ -1,0 +1,96 @@
+.job-detail-page .glb-viewer-shell {
+  border-radius: 4px;
+  border-color: var(--spec-line);
+  background: white;
+}
+.glb-viewer-shell .glb-viewer-toolbar {
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 6px 16px;
+  padding: 8px 12px;
+}
+.glb-viewer-shell .glb-branch-tabs button {
+  border-radius: 3px;
+  min-height: 40px;
+  font-family: var(--display);
+}
+.glb-viewer-shell .glb-branch-tabs button.active {
+  color: var(--spec-ink);
+  background: #e6f5f5;
+  border-color: #8dbbc5;
+}
+.glb-link-view {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  font-size: .875rem;
+  cursor: pointer;
+}
+.glb-link-view input { margin: 0; width: 16px; height: 16px; accent-color: var(--spec-blue); }
+.glb-camera-tools {
+  position: absolute;
+  inset: auto auto 16px 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  padding: 3px;
+  border: 1px solid #91b7be;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 96%);
+  box-shadow: 0 5px 16px rgb(16 54 66 / 12%);
+}
+.glb-camera-tools button {
+  font: 630 .8125rem/1.3 var(--display);
+  color: var(--spec-ink);
+  min-width: 44px;
+  min-height: 44px;
+  background: transparent;
+  padding-inline: clamp(8px, 1vw, 15px);
+  cursor: pointer;
+  border: 0;
+  border-radius: 3px;
+}
+.glb-camera-tools button:nth-child(-n+2) { font-size: 1.25rem; }
+.glb-camera-tools button:is(:hover, :focus-visible) { background: #e7f4f5; }
+.glb-camera-tools button[aria-expanded="true"] { color: white; background: var(--lab-action); }
+.glb-camera-tools button:focus-visible, .glb-link-view input:focus-visible {
+  outline: 2px solid var(--spec-blue);
+  outline-offset: 1px;
+}
+.glb-viewer-shell .glb-orientation-toolbar[hidden] { display: none; }
+.glb-viewer-shell .glb-rotation-controls input { min-width: 0; min-height: 32px; margin: 0; }
+.glb-viewer-shell .glb-orientation-toolbar {
+  border-top: 1px solid var(--spec-line);
+  border-bottom: 0;
+  background: #f6fafb;
+}
+@media (max-width: 940px) {
+  .glb-viewer-shell .glb-orientation-toolbar {
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+  }
+  .glb-viewer-shell .glb-rotation-controls { grid-area: 2 / 1 / 3 / -1; }
+}
+@media (max-width: 760px) {
+  .glb-viewer-shell .glb-branch-tabs button { min-height: 44px; }
+  .glb-viewer-shell .glb-viewer-meta { flex-flow: row wrap; gap: 6px 14px; }
+  .glb-viewer-shell .glb-viewer-meta small { flex-basis: 100%; }
+  .glb-viewer-shell .glb-camera-tools { bottom: 10px; }
+  .glb-viewer-shell .glb-rotation-controls { grid-template-columns: 1fr; }
+}
+@media (max-width: 390px) {
+  .glb-viewer-shell .glb-orientation-toolbar { grid-template-columns: 1fr; }
+  .glb-viewer-shell .glb-reset-button { justify-self: start; }
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .glb-camera-tools button { transition: background-color var(--control-time), color var(--control-time); }
+  .glb-viewer-shell .glb-orientation-toolbar:not([hidden]) {
+    animation: glb-tools-in 200ms ease-out;
+  }
+  @keyframes glb-tools-in { from { opacity: .4; transform: translateY(-3px); } }
+}

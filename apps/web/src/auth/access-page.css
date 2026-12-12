@@ -1,0 +1,157 @@
+.access-page {
+  --access-inset: clamp(18px, 5vw, 40px);
+  --access-space: clamp(7px, 3svh - 11.5px, 16px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  min-block-size: 100vh;
+  min-block-size: 100svh;
+  padding: clamp(8px, 1.5svh, 20px) clamp(14px, 4vw, 48px);
+  isolation: isolate;
+  position: relative;
+  color: var(--spec-ink);
+  background: color-mix(in srgb, var(--lab-wash) 25%, white);
+  font-family: var(--display);
+}
+.access-page::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle, rgb(48 120 144 / .18) .75px, transparent 1.1px) center / 23px 23px;
+  mask-image: radial-gradient(ellipse at center, black 12%, #000b 48%, transparent 77%);
+}
+.access-sheet {
+  inline-size: min(100%, 34rem);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--spec-line);
+  background: var(--paper);
+  box-shadow: 0 12px 30px -24px var(--spec-ink);
+}
+.access-masthead, .access-intro, .access-form, .access-switch {
+  padding-inline: var(--access-inset);
+}
+.access-masthead, .access-switch, .access-field-label, .access-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+}
+.access-masthead {
+  min-block-size: clamp(50px, 7svh, 62px);
+  border-block-end: 1px solid var(--spec-line);
+}
+.access-masthead .brand { gap: 9px; }
+.access-masthead .brand-mark { width: 27px; height: 29px; }
+.access-masthead .brand small { font-size: 10px; }
+.access-home, .access-switch a, .access-field-label a {
+  color: var(--deep);
+  font-size: .8125rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--spec-blue) 58%, white);
+  text-underline-offset: .23em;
+}
+.access-home, .access-switch a {
+  display: inline-flex;
+  align-items: center;
+  gap: .45em;
+  min-height: 44px;
+}
+.access-home { text-decoration: none; }
+.access-switch a { margin-inline-start: auto; }
+.access-page a:not(.button):hover { color: var(--spec-blue); text-decoration: underline; }
+
+.access-intro {
+  container-type: inline-size;
+  padding-block: calc(1.5 * var(--access-space)) var(--access-space);
+  border-block-end: 1px solid var(--spec-line);
+  box-shadow: inset 2px 0 var(--spec-blue);
+  background: linear-gradient(144deg, white 20%, color-mix(in srgb, var(--lab-wash) 55%, white));
+}
+/* Size both titles to the usable width inside the sheet. Allow a new row
+   for enlarged text without breaking the Chinese label into single glyphs. */
+.access-title {
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .35rem clamp(.5rem, 3cqi, 1rem);
+}
+.access-display {
+  font-size: clamp(2.125rem, min(16cqi, 9.8svh), 4.75rem);
+  line-height: .98;
+  font-weight: 820;
+  font-stretch: 102%;
+  letter-spacing: -.045em;
+}
+.access-title h1 {
+  margin: 0;
+  color: var(--spec-blue);
+  font-size: clamp(1.125rem, 5.5cqi, 1.5rem);
+  font-weight: 700;
+  letter-spacing: -.015em;
+  line-height: 1.25;
+  word-break: keep-all;
+}
+.access-intro p {
+  margin: clamp(8px, 1.35svh, 12px) 0 0;
+  color: var(--muted);
+  font-size: .9375rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.access-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--access-space);
+  padding-block: calc(1.5 * var(--access-space));
+}
+.access-field { display: grid; gap: 5px; min-width: 0; }
+.access-field label { font-size: .875rem; line-height: 1.45; font-weight: 650; }
+.access-field input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding: 9px 12px;
+  border: 1px solid #819ba5;
+  border-radius: 4px;
+  color: var(--ink);
+  background: #fff;
+  font-size: 1rem;
+}
+.access-page :is(input, a, button):focus-visible { outline: 2px solid var(--spec-blue); outline-offset: 2px; }
+.access-form .field-hint { margin: 0; color: var(--muted); font-size: .78rem; line-height: 1.45; }
+.access-form .form-notice { margin: 0; border-radius: 2px; font-size: .875rem; }
+.access-progress { margin: 0; color: var(--muted); font-size: .875rem; line-height: 1.6; }
+.access-form .button.access-submit {
+  width: 100%;
+  min-height: 48px;
+  justify-content: space-between;
+  margin-top: 3px;
+  padding-inline: 16px;
+  border: 1px solid var(--lab-action);
+  border-radius: 4px;
+  font-weight: 680;
+  font-size: .9375rem;
+  color: white;
+  background: var(--lab-action);
+}
+@media (hover: hover) and (pointer: fine) {
+  .access-page .button.access-submit:hover:not(:disabled) { background: #086c80; border-color: #086c80; }
+}
+.access-page .button.access-submit:active:not(:disabled) { background: #073f52; }
+.access-switch {
+  min-height: clamp(46px, 6.5svh, 51px);
+  margin: 0;
+  border-block-start: 1px solid var(--spec-line);
+  color: var(--muted);
+  background: color-mix(in srgb, var(--lab-wash) 56%, white);
+  font-size: .875rem;
+}
+@media (forced-colors: active) {
+  .access-page { --spec-line: CanvasText; background: Canvas; }
+  .access-page::before { display: none; }
+  .access-form .button.access-submit { border-color: ButtonText; }
+}

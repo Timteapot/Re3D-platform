@@ -1,0 +1,152 @@
+.about-page .page-intro.about-masthead {
+  --sheet-inset: clamp(20px, 3.3vw, 48px);
+  position: relative;
+  isolation: isolate;
+  align-items: center;
+  gap: clamp(30px, 5vw, 70px);
+  grid-template-columns: minmax(0, 2.45fr) minmax(204px, .9fr);
+  padding: clamp(30px, 3.7vw, 56px) var(--sheet-inset);
+  margin-bottom: 0;
+  border-block: 1px solid #a8c6cd;
+  background: linear-gradient(112deg, #fff 10%, #f5f9f9 64%, #edf5f4);
+}
+.about-masthead::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: var(--sheet-inset);
+  width: clamp(44px, 6vw, 86px);
+  height: 5px;
+  border-top: 1px solid #478591;
+  background: repeating-linear-gradient(90deg, #739ca5 0 1px, transparent 1px 8px);
+}
+.about-page .page-intro.about-masthead h1 {
+  max-width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  word-break: keep-all;
+  font-size: clamp(2.6rem, 5vw, 4.65rem);
+  letter-spacing: -.055em;
+  line-height: 1.14;
+}
+.about-masthead .about-heading-tail {
+  display: inline-block;
+  font-size: .77em;
+  font-weight: 560;
+  color: #365d70;
+  white-space: nowrap;
+}
+.about-page .about-masthead .intro-copy > p {
+  max-width: 33em;
+  margin: clamp(14px, 1.6vw, 24px) 0 0;
+  color: #365463;
+  text-wrap: pretty;
+}
+.about-masthead .contents-links {
+  padding-inline-start: 0;
+  border-inline-start: 0;
+  border-block-end: 1px solid #bbd2d6;
+}
+.about-masthead .contents-links a {
+  border-color: #bbd2d6;
+  color: #174957;
+}
+.about-masthead .contents-links a span { color: #417782; }
+
+.about-page .content-section.about-start { border-block-start: 0; }
+.about-start .about-usage {
+  display: grid;
+  grid-template-columns: minmax(125px, .75fr) minmax(0, 2.5fr);
+  column-gap: clamp(20px, 5vw, 70px);
+  row-gap: 8px;
+  align-items: baseline;
+}
+.about-start .about-usage > h2 { grid-row: 1 / 3; }
+.about-page .content-section .about-usage p { max-width: 40em; margin: 0; }
+.about-usage .about-workspace-link { grid-column: 2; justify-self: start; }
+.about-page .algorithm-heading h2 { display: flex; align-items: start; font-size: clamp(1.45rem, 2.55vw, 2.25rem); letter-spacing: -.02em; }
+.about-page .algorithm-heading .section-index { width: clamp(46px, 6.5vw, 100px); }
+.about-page .section-index { font-family: var(--mono); }
+@supports (animation-timeline: scroll()) {
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .about-reading {
+      position: fixed; inset: 0 0 auto; height: 2px; z-index: 10; pointer-events: none;
+      background: linear-gradient(90deg, var(--deep), #0fa6b0);
+      transform-origin: left;
+      animation: reading-distance linear both;
+      animation-timeline: scroll(root);
+    }
+    @keyframes reading-distance { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  }
+}
+.capture-layout {
+  display: grid; grid-template-columns: 1.2fr 1fr; align-items: center;
+  gap: clamp(28px, 5vw, 80px);
+}
+.capture-layout .instruction-list { margin: 0; }
+.capture-layout .instruction-list li { padding-block: clamp(12px, 1.4vw, 21px); }
+.capture-layout .instruction-list strong {
+  display: block; color: var(--ink); font-weight: 650; margin-bottom: 4px;
+}
+.capture-plan {
+  margin: 0; border-block: 1px solid var(--line); color: var(--spec-blue);
+  background: radial-gradient(circle, #87a8b040 .65px, transparent 1px) center / 18px 18px, #f4f9f9;
+}
+.capture-plan svg { display: block; width: 100%; margin-block: 6px 10px; }
+.plan-datum { stroke: #a9c4cc; }
+.plan-view { fill: #1697a91a; stroke: #57a2b4; stroke-width: .85; }
+.plan-ray { stroke-width: 1.25; }
+.plan-camera, .plan-house { fill: white; stroke: #1d5067; stroke-width: 1.4; stroke-linejoin: round; }
+.plan-camera circle, .plan-house circle { fill: #168e9a; }
+.plan-house { fill: #dcf0ee; }
+.capture-choice { display: flex; border-bottom: 1px solid var(--line); background: var(--paper); }
+.capture-choice button {
+  flex: 1; background: none; color: var(--muted); border: 0; min-height: 44px;
+  font-size: .875rem; cursor: pointer; padding: 5px;
+}
+.capture-choice button:is(:hover, :focus-visible) { color: var(--deep); background: white; }
+.capture-choice button[aria-pressed="true"] {
+  font-weight: 650; color: var(--deep); background: #e6f5f5; box-shadow: inset 0 -2px;
+}
+.capture-choice button:focus-visible { outline-offset: -3px; }
+.capture-plan figcaption {
+  min-height: 3.4em; display: grid; align-items: center; padding: 8px 14px;
+  font-size: .85rem; color: #315365; background: #edf5f6; border-top: 1px solid var(--line);
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .capture-plan svg > g:nth-child(2) > g { transition: transform var(--view-time) var(--settle); }
+  .capture-choice button { transition: background-color var(--control-time), color var(--control-time); }
+}
+@media (max-width: 850px) {
+  .capture-layout { grid-template-columns: minmax(0,1fr); gap: 18px; }
+  .capture-plan { width: min(100%, 490px); justify-self: center; }
+}
+@media (max-width: 640px) {
+  .about-page .algorithm-heading h2 { flex-direction: column; gap: 6px; }
+  .about-page .algorithm-heading { align-items: end; }
+}
+@media (max-width: 410px) {
+  .about-page .algorithm-heading { flex-wrap: wrap; }
+  .about-page .algorithm-heading h2 { font-size: 1.3rem; }
+}
+
+@media (max-width: 760px) {
+  .about-page .page-intro.about-masthead { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .about-masthead .contents-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+}
+@media (max-width: 640px) {
+  .about-start .about-usage { display: block; }
+  .about-page .content-section .about-usage p { margin: 8px 0; }
+}
+@media (max-width: 410px) {
+  .about-page .page-intro.about-masthead h1 { font-size: 2.35rem; }
+  .about-masthead .contents-links { column-gap: 16px; }
+  .about-masthead .contents-links a { align-self: stretch; font-size: .875rem; gap: 4px; }
+}
+@media (forced-colors: active) {
+  .capture-choice button[aria-pressed="true"] { border-bottom: 2px solid Highlight; }
+  .about-page .page-intro.about-masthead { background: Canvas; }
+  .about-masthead .about-heading-tail { color: CanvasText; }
+  .about-masthead .contents-links a, .about-masthead .contents-links a span { color: LinkText; }
+}

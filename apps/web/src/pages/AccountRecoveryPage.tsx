@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 
+import { AccessField, AccessSheet, AccessSubmit, AccessSwitch } from "../auth/AccessSheet";
 import {
   ApiError,
   confirmPasswordReset,
   requestPasswordReset,
 } from "../auth/api";
 import { useAuth } from "../auth/AuthContext";
+import { ActionArrow } from "../components/ActionArrow";
 
 type RecoveryMode = "verify-email" | "forgot-password" | "reset-password";
 
@@ -104,127 +106,81 @@ export function AccountRecoveryPage({ mode }: { mode: RecoveryMode }) {
 
   const content = {
     "verify-email": {
-      eyebrow: "EMAIL VERIFICATION",
-      title: "确认邮箱所有权",
-      description: "验证成功后，账号才可以上传图片并创建重建任务。",
-      heading: "正在验证邮箱",
+      display: "Verify",
+      title: "验证邮箱",
+      description: "验证成功后，即可上传照片并创建重建任务。",
+      success: "邮箱验证成功。",
     },
     "forgot-password": {
-      eyebrow: "PASSWORD RECOVERY",
-      title: "找回账户访问权",
-      description: "系统不会透露邮箱是否已注册；有效账号将收到一次性重置链接。",
-      heading: "申请密码重置",
+      display: "Recover",
+      title: "找回密码",
+      description: "使用注册邮箱接收一次性重置链接。",
+      success: "请求已受理。如果邮箱对应有效账号，将收到密码重置邮件。",
     },
     "reset-password": {
-      eyebrow: "PASSWORD RESET",
-      title: "设置新的登录密码",
-      description: "重置成功后，现有刷新会话会全部失效，需要使用新密码重新登录。",
-      heading: "更新密码",
+      display: "Reset",
+      title: "重置密码",
+      description: "重置后，请使用新密码重新登录。",
+      success: "密码已更新，请使用新密码登录。",
     },
   }[mode];
+  const forgot = mode === "forgot-password";
+  const returnToWorkspace = mode === "verify-email" && auth.status === "authenticated";
+  const submit = forgot ? submitForgotPassword : submitPasswordReset;
 
   return (
-    <main className="auth-layout">
-      <section className="auth-context" aria-label="账户恢复说明">
-        <Link className="back-link" to="/">
-          ← 返回首页
-        </Link>
-        <div>
-          <p className="eyebrow">{content.eyebrow}</p>
-          <h1>{content.title}</h1>
-          <p>{content.description}</p>
+    <AccessSheet display={content.display} title={content.title} description={content.description}>
+      {completed || mode === "verify-email" ? (
+        <div className="access-form">
+          {completed && <div className="form-notice success" role="status">{content.success}</div>}
+          {error && <div className="form-notice error" role="alert">{error}</div>}
+          {completed || error ? (
+            <Link className="button primary access-submit" to={returnToWorkspace ? "/workspace" : "/auth/login"}>
+              {returnToWorkspace ? "返回工作区" : forgot ? "返回登录" : "前往登录"}
+              <ActionArrow />
+            </Link>
+          ) : (
+            <p className="access-progress" aria-live="polite">正在校验一次性令牌…</p>
+          )}
         </div>
-        <ul className="security-list">
-          <li>令牌只放在链接 fragment 中</li>
-          <li>令牌以摘要形式存储且只能使用一次</li>
-          <li>验证与重置操作均写入安全审计事件</li>
-        </ul>
-      </section>
-
-      <section className="auth-panel">
-        <div className="auth-card">
-          <div className="auth-heading">
-            <p>ACCOUNT SECURITY</p>
-            <h2>{content.heading}</h2>
-          </div>
-
-          {error ? <div className="form-notice error" role="alert">{error}</div> : null}
-
-          {mode === "verify-email" ? (
-            completed ? (
-              <div className="recovery-result">
-                <div className="form-notice success" role="status">邮箱验证成功。</div>
-                <Link className="button primary full" to={auth.status === "authenticated" ? "/workspace" : "/auth/login"}>
-                  {auth.status === "authenticated" ? "返回工作区" : "前往登录"}
-                </Link>
-              </div>
+      ) : (
+        <>
+          <form className="access-form" aria-labelledby="access-heading" onSubmit={(event) => void submit(event)}>
+            {error && <div className="form-notice error" role="alert">{error}</div>}
+            {forgot ? (
+              <AccessField label="注册邮箱" id="recovery-email" name="email" autoComplete="email" type="email" maxLength={320} />
             ) : (
-              <p className="recovery-status">{submitting ? "正在校验一次性令牌…" : "无法完成验证。"}</p>
-            )
-          ) : null}
-
-          {mode === "forgot-password" ? (
-            completed ? (
-              <div className="recovery-result">
-                <div className="form-notice success" role="status">
-                  请求已受理。如果邮箱对应有效账号，将收到密码重置邮件。
-                </div>
-                <Link className="text-link" to="/auth/login">返回登录</Link>
-              </div>
-            ) : (
-              <form onSubmit={(event) => void submitForgotPassword(event)}>
-                <label htmlFor="recovery-email">注册邮箱</label>
-                <input autoComplete="email" id="recovery-email" name="email" type="email" maxLength={320} required />
-                <button className="button primary full" type="submit" disabled={submitting}>
-                  {submitting ? "正在提交…" : "发送重置邮件"}
-                </button>
-              </form>
-            )
-          ) : null}
-
-          {mode === "reset-password" ? (
-            completed ? (
-              <div className="recovery-result">
-                <div className="form-notice success" role="status">密码已更新，请使用新密码登录。</div>
-                <Link className="button primary full" to="/auth/login">前往登录</Link>
-              </div>
-            ) : (
-              <form onSubmit={(event) => void submitPasswordReset(event)}>
-                <label htmlFor="new-password">新密码</label>
-                <input
-                  autoComplete="new-password"
+              <>
+                <AccessField
+                  label="新密码"
                   id="new-password"
+                  autoComplete="new-password"
                   minLength={12}
                   maxLength={128}
                   type="password"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
-                  required
+                  hint="至少 12 个非空白字符"
                 />
-                <p className="field-hint">至少 12 个非空白字符</p>
-                <label htmlFor="new-password-confirmation">确认新密码</label>
-                <input
-                  autoComplete="new-password"
+                <AccessField
+                  label="确认新密码"
                   id="new-password-confirmation"
+                  autoComplete="new-password"
                   minLength={12}
                   maxLength={128}
                   type="password"
                   value={confirmation}
                   onChange={(event) => setConfirmation(event.target.value)}
-                  required
                 />
-                <button className="button primary full" type="submit" disabled={submitting}>
-                  {submitting ? "正在更新…" : "更新密码"}
-                </button>
-              </form>
-            )
-          ) : null}
-
-          {mode !== "verify-email" && !completed ? (
-            <p className="auth-switch"><Link to="/auth/login">返回登录</Link></p>
-          ) : null}
-        </div>
-      </section>
-    </main>
+              </>
+            )}
+            <AccessSubmit submitting={submitting}>
+              {forgot ? (submitting ? "正在提交…" : "发送重置邮件") : (submitting ? "正在更新…" : "更新密码")}
+            </AccessSubmit>
+          </form>
+          <AccessSwitch to="/auth/login" label="返回登录" />
+        </>
+      )}
+    </AccessSheet>
   );
 }

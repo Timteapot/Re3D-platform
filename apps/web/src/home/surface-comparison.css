@@ -1,0 +1,147 @@
+.surface-comparison {
+  --comparison-accent: #a7eee9;
+  --comparison-rule: #517581;
+  background: radial-gradient(ellipse at 80% 45%, #1b505c, transparent 62%), #102f3b;
+  color: #f4faf9;
+  font-family: var(--display);
+}
+.comparison-layout {
+  display: grid;
+  grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr);
+  align-items: center;
+  gap: clamp(32px, 5vw, 80px);
+  padding-block: var(--section-space);
+}
+.comparison-source {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 0 16px;
+  color: #c6dde0; font-size: 13px; line-height: 1.5;
+}
+.comparison-source a {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px;
+  color: var(--comparison-accent); text-underline-offset: .3em;
+  font-size: 15px; font-weight: 620;
+}
+.comparison-intro h2 {
+  margin: 8px 0 12px; color: #f4fbfa;
+  font: 740 var(--section-title)/1.18 var(--display);
+  letter-spacing: -.025em; text-wrap: balance;
+}
+.comparison-intro p { margin: 0; color: #d2e3e6; font-size: clamp(14px, 1.1vw, 17px); line-height: 1.6; }
+.comparison-intro button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 0; background: transparent; border: 0;
+  color: inherit; font-weight: 600; font-size: 14px;
+  cursor: pointer;
+}
+.comparison-intro :is(a, button):focus-visible { outline: 2px solid var(--comparison-accent); outline-offset: 3px; }
+.comparison-presets {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 332px; margin-top: clamp(20px, 2vw, 30px);
+  border: 1px solid var(--comparison-rule); border-radius: 3px;
+}
+.comparison-presets button + button { border-inline-start: 1px solid var(--comparison-rule); }
+.comparison-presets [aria-pressed="true"] { color: var(--spec-ink); background: #d7f5f4; }
+.comparison-swatch {
+  width: 14px; height: 14px; flex: none;
+  border: 1px solid currentColor; border-radius: 50%;
+  background: linear-gradient(to right, currentColor 50%, transparent 50%);
+}
+.comparison-presets button:first-child .comparison-swatch { background: currentColor; }
+.comparison-presets button:last-child .comparison-swatch {
+  background: repeating-linear-gradient(-45deg, currentColor 0 1px, transparent 1px 3px);
+}
+.comparison-details {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 0 8px; margin-top: 7px;
+  color: #cadee2;
+}
+.comparison-details > svg { margin-inline-end: 3px; }
+.comparison-details button { position: relative; padding-inline: 7px; gap: 5px; }
+.comparison-details button span { font-size: 12px; font-weight: 500; }
+.comparison-details button[aria-pressed="true"] { color: var(--comparison-accent); }
+.comparison-details button[aria-pressed="true"]::after {
+  content: ""; position: absolute; inset-inline: 7px; bottom: 4px;
+  height: 2px; background: currentColor;
+}
+.comparison-intro .comparison-model {
+  color: var(--comparison-accent); margin-top: clamp(14px, 2.2vw, 32px);
+  text-decoration: underline; text-underline-offset: .32em;
+}
+@media (hover: hover) and (pointer: fine) {
+  .comparison-intro :is(a, .comparison-model, .comparison-details button):hover { color: white; }
+  .comparison-presets button[aria-pressed="false"]:hover { background: #295462; }
+}
+.comparison-figure { width: 100%; max-width: 600px; justify-self: end; min-width: 0; margin: 0; }
+.comparison-window {
+  position: relative; overflow: hidden; isolation: isolate;
+  aspect-ratio: 4 / 3;
+  background: radial-gradient(circle, #8bb3bd57 .8px, transparent .9px) center / 18px 18px,
+    radial-gradient(ellipse at 40% 25%, #fff, #edf2f2 63%, #dbe5e7);
+}
+.comparison-pane { position: absolute; inset: 0; pointer-events: none; }
+.comparison-window img {
+  display: block; width: 100%; height: 100%; object-fit: contain; user-select: none;
+  transform-origin: var(--detail-origin); transform: scale(var(--zoom));
+}
+/* Clip the two fixed panes independently of the shared image transform. */
+.comparison-clay { clip-path: inset(0 calc(100% - var(--split)) 0 0); }
+.comparison-texture { clip-path: inset(0 0 0 var(--split)); }
+.comparison-line { position: absolute; inset-block: 0; left: var(--split); width: 2px; transform: translateX(-50%); background: white; box-shadow: 0 0 0 1px #214650; }
+.comparison-window[data-single] .comparison-line { visibility: hidden; }
+.comparison-grip {
+  position: absolute; top: 50%; left: clamp(23px, var(--split), calc(100% - 23px)); transform: translate(-50%, -50%);
+  display: flex; align-items: center; justify-content: center; gap: 6px; width: 42px; height: 42px;
+  border-radius: 50%; border: 1px solid #fff; background: #164959; color: #fff; box-shadow: 0 2px 8px #12364340;
+}
+.comparison-grip i { width: 7px; height: 7px; border-block-start: 2px solid; border-inline-start: 2px solid; transform: rotate(-45deg); }
+.comparison-grip i + i { transform: rotate(135deg); }
+.comparison-window .comparison-slider {
+  appearance: none; opacity: 0; position: absolute; inset: 0;
+  width: 100%; height: 100%; margin: 0; padding: 0; border: 0;
+  cursor: ew-resize; touch-action: pan-y;
+}
+.comparison-slider::-webkit-slider-runnable-track { height: 100%; background: transparent; }
+.comparison-slider::-webkit-slider-thumb { appearance: none; width: 1px; height: 100%; }
+.comparison-slider::-moz-range-track { height: 100%; background: transparent; }
+.comparison-slider::-moz-range-thumb { width: 1px; height: 100%; border: 0; }
+.comparison-window:has(input:focus-visible) { outline: 3px solid #8deaf0; outline-offset: 4px; }
+.comparison-window:has(input:focus-visible) .comparison-grip { outline: 2px solid white; outline-offset: 2px; }
+.comparison-figure figcaption { display: flex; gap: 14px; align-items: center; padding-top: 12px; font-size: 14px; line-height: 1.5; }
+.comparison-figure figcaption b { display: inline-block; width: 4.5ch; text-align: end; margin-inline-start: 4px; font-variant-numeric: tabular-nums; }
+.comparison-scale {
+  flex: 1; min-width: 0; height: 3px;
+  background: linear-gradient(to right, #c5dddf var(--split), #58818a var(--split));
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) and (prefers-contrast: no-preference) {
+  .comparison-window img { transition: transform var(--view-time) var(--settle), transform-origin var(--view-time) var(--settle); }
+  .comparison-intro button { transition: color var(--control-time), background-color var(--control-time); }
+  @media (hover: hover) and (pointer: fine) {
+    .comparison-grip { transition: background-color 180ms, scale 180ms; transform-origin: top left; }
+    .comparison-window:hover .comparison-grip { background: #006c84; scale: 1.06; }
+  }
+}
+@media (max-width: 800px) {
+  .comparison-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; padding-block: 32px; }
+  .comparison-intro { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+  .comparison-intro > * { grid-column: 1 / -1; }
+  .comparison-intro h2 { margin: 6px 0; }
+  .comparison-intro .comparison-model { grid-area: 1 / 2; margin-top: 0; }
+  .comparison-intro .comparison-source { grid-column: 1; }
+  .comparison-presets { width: 100%; max-width: none; margin-top: 17px; }
+  .comparison-details { justify-content: center; gap: 0 4vw; }
+  .comparison-figure { max-width: none; }
+}
+@media (max-width: 430px) {
+  .comparison-intro .comparison-source { grid-column: 1 / -1; }
+  .comparison-intro h2 { grid-column: 1; }
+  .comparison-intro .comparison-model { grid-area: 2 / 2; font-size: 13px; gap: 3px; }
+  .comparison-details { gap: 0 7px; }
+}
+@media (forced-colors: active) {
+  .surface-comparison, .comparison-window { background: Canvas; --comparison-rule: CanvasText; --comparison-accent: Highlight; }
+  .comparison-swatch { display: none; }
+  .comparison-intro button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -4px; }
+  .comparison-intro button[aria-pressed="true"]:focus-visible { outline-offset: 2px; text-decoration: underline; }
+  .comparison-line { background: Highlight; forced-color-adjust: none; }
+  .comparison-grip { color: HighlightText; background: Highlight; forced-color-adjust: none; border-color: Canvas; }
+  .comparison-window:has(input:focus-visible) { outline-color: Highlight; }
+}

@@ -2,6 +2,7 @@ import { Route, Routes } from "react-router-dom";
 
 import { ProtectedRoute } from "./auth/ProtectedRoute";
 import { AppShell } from "./components/AppShell";
+import { usePageMotion } from "./components/usePageMotion";
 import { AboutPage } from "./pages/AboutPage";
 import { AccountRecoveryPage } from "./pages/AccountRecoveryPage";
 import { AuthPage } from "./pages/AuthPage";
@@ -11,6 +12,7 @@ import { NotFoundPage } from "./pages/NotFoundPage";
 import { WorkspacePage } from "./pages/WorkspacePage";
 
 export function App() {
+  usePageMotion();
   return (
     <Routes>
       <Route element={<AppShell />}>

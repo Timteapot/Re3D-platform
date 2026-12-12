@@ -1,0 +1,8 @@
+@font-face {
+  font-family: "Re3D Archivo";
+  src: url("./archivo-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}

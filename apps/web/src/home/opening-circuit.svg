@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 250" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+  <g id="inset-plan">
+  <!-- Parallel runs leave the edge of the sheet and fan out to open solder pads. -->
+  <g stroke-width="1.5">
+    <path id="wire-0" pathLength="100" d="M-4 58H49L82 25H173"/>
+    <path id="wire-1" pathLength="100" d="M-4 69H54L87 36H155L173 54H207"/>
+    <path id="wire-2" pathLength="100" d="M-4 80H59L92 47H150L168 65H212L245 32H274"/>
+    <path id="wire-3" pathLength="100" d="M-4 91H64L97 58H145L163 76H217L250 43H296"/>
+    <path id="wire-4" pathLength="100" d="M-4 102H69L102 69H140L158 87H222L255 54H282L303 75H332"/>
+    <path id="wire-5" pathLength="100" d="M-4 143H64L90 117H222L243 96H300L322 118H387"/>
+    <path id="wire-6" pathLength="100" d="M-4 154H69L95 128H227L248 107H295L317 129H392L427 94H469"/>
+    <path id="wire-7" pathLength="100" d="M-4 165H74L100 139H232L253 118H290L312 140H397L432 105H464L486 127H525"/>
+    <path id="wire-8" pathLength="100" d="M-4 176H79L105 150H237L258 129H285L307 151H402L437 116H459L481 138H505"/>
+    <path d="M-4 229H94L130 193H172L199 166H245"/>
+    <path d="M-4 240H99L135 204H177L204 177H250L268 159H287"/>
+  </g>
+  <g stroke-width="1.8">
+    <circle cx="177" cy="25" r="4"/><circle cx="211" cy="54" r="4"/>
+    <circle cx="278" cy="32" r="4"/><circle cx="300" cy="43" r="4"/>
+    <circle cx="337" cy="75" r="5"/><circle cx="391" cy="118" r="4"/>
+    <circle cx="473" cy="94" r="4"/><circle cx="530" cy="127" r="5"/>
+    <circle cx="509" cy="138" r="4"/><circle cx="249" cy="166" r="4"/>
+    <circle cx="291" cy="159" r="4"/>
+  </g>
+  <!-- A junction and a few faint second pencil passes break up the ruled lines. -->
+  <g stroke-width="1.2">
+    <path d="M130 193V175L142 163H166"/>
+    <circle cx="170" cy="163" r="4"/>
+    <path d="m130 190 3 3-3 3-3-3Z" fill="currentColor"/>
+  </g>
+  <g stroke-width=".8" opacity=".37">
+    <path d="m16 82 44-.5 33-32 45-.6m28 29 52-.6 32-31M103 140.8l129-.4 20.5-21M313 142l85-.4 35-34M143 205.7l35 .3 27-27"/>
+    <path d="M73 35h7m-3.5-3.5v7m279 96h7m-3.5-3.5v7"/>
+  </g>
+  </g>
+</svg>

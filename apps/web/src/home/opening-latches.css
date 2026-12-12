@@ -1,0 +1,52 @@
+.opening-latch { display: none; }
+
+@media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) and (prefers-contrast: no-preference) {
+  .opening-latch {
+    --latch-width: clamp(44px, 4.5vw, 60px);
+    --latch-inset: calc(var(--opening-rail, clamp(22px, 4vw, 64px)) - var(--latch-width) / 2);
+    display: block;
+    position: absolute;
+    width: var(--latch-width);
+    height: auto;
+    aspect-ratio: 64 / 27;
+    overflow: hidden;
+    pointer-events: none;
+    stroke-linejoin: round;
+  }
+
+  .opening-latch--left { left: var(--latch-inset); }
+  .opening-latch--right { right: var(--latch-inset); }
+  .opening-latch--upper {
+    bottom: 0;
+    --latch-face: #273e50;
+    --latch-edge: #70889a;
+  }
+  .opening-latch--lower {
+    top: 0;
+    --latch-face: #dae3e7;
+    --latch-edge: #8397a3;
+  }
+
+  .latch-plate { fill: var(--latch-face); stroke: var(--latch-edge); }
+  .latch-metal { fill: #9eafb7; stroke: #586f7c; }
+  .latch-slot { fill: none; stroke: #354c5b; stroke-width: 2; stroke-linecap: round; }
+  .latch-bolt {
+    transform-box: view-box;
+    transform-origin: 19px 16px;
+    animation: opening-bolt-turn 200ms 450ms cubic-bezier(.3, 0, .25, 1) both;
+  }
+  .latch-tongue { animation: opening-latch-withdraw 135ms 555ms cubic-bezier(.5, 0, .25, 1) both; }
+
+  @keyframes opening-bolt-turn {
+    from { transform: rotate(0); }
+    to { transform: rotate(90deg); }
+  }
+  @keyframes opening-latch-withdraw {
+    from { transform: translateY(0); }
+    to { transform: translateY(-10px); }
+  }
+
+  @media (max-width: 600px) {
+    .opening-latch { --latch-width: 36px; }
+  }
+}

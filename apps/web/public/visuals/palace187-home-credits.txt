@@ -1,0 +1,26 @@
+Palace187
+
+Original artwork
+Chinese palace by Mikel007
+https://www.blendswap.com/blend/14878
+Creative Commons Attribution-NonCommercial-ShareAlike (CC BY-NC-SA).
+The source record does not specify a license version. The same attribution,
+noncommercial and share-alike terms apply to this reconstruction and renders.
+
+Source views
+NSVF Synthetic, Palace scene
+https://github.com/facebookresearch/NSVF#dataset
+Re3D used 187 synthetic views selected from a 200-view subset.
+
+Reconstruction and presentation
+Re3D route C, local seam leveling only (2026-11-18 comparison).
+The GLB retains all 484,739 triangles and the original 2048 × 2048 JPEG
+atlas. The web export shares matching vertex/UV pairs, converts OBJ texture
+coordinates to glTF, rotates the scene upright and uses an unlit material.
+The poster, thumbnail and comparison images are renders of this GLB.
+The clay and textured views use the same camera.
+
+Source OBJ SHA-256
+10328d34c02e12e7e746498e6f46263828b1a79e88597e88842ba5a24a2e35e0
+Source JPEG SHA-256
+9b99c27ebc5d52d289d2c9d56bf3d89ec5c7b303156f3e665a0f931e15098d4d

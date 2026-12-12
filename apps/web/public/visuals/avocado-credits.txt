@@ -1,0 +1,12 @@
+Avocado
+
+Microsoft created this hand-textured model of a cut avocado. Khronos lists the
+model under Creative Commons Zero v1.0 Universal (CC0), 2017.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Source and author credit
+https://github.com/KhronosGroup/glTF-Sample-Assets/tree/e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea/Models/Avocado
+
+The homepage uses the upstream binary unchanged and a transparent WebP
+rendered by Re3D from that same binary.
+GLB SHA-256 ccc9c3ce56423720b09399c2351537207cd5a65f859f9e6e2f30922762f3abd4

@@ -1,0 +1,122 @@
+/* The controls have their own row so they never sit on top of the street scene. */
+.home-model {
+  --control-ink: var(--exhibit-ink, #225565);
+  --control-accent: var(--exhibit-accent, #218397);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) minmax(42px, max-content);
+  align-items: center;
+  container-type: inline-size;
+}
+.home-model-surface { position: relative; width: 100%; height: 100%; min-width: 0; min-height: 0; }
+.viewfinder {
+  position: absolute;
+  inset: 3% 12% 5%;
+  pointer-events: none;
+  color: color-mix(in srgb, var(--control-accent) 46%, white);
+}
+.viewfinder-scale {
+  position: absolute; width: min(180px, 46%); left: 50%; transform: translateX(-50%);
+  mask-image: linear-gradient(90deg, transparent, black 26%, black 74%, transparent);
+}
+.viewfinder-axes { position: absolute; width: 42px; left: 10px; bottom: 9px; color: var(--control-accent); }
+.home-model:not([data-phase="ready"]) .viewfinder svg { visibility: hidden; }
+@container (max-width: 600px) {
+  .viewfinder { inset-inline: 3%; }
+  .viewfinder-axes { width: 32px; bottom: 4px; left: 4px; }
+}
+.home-model-held { position: absolute; inset: 0; pointer-events: none; }
+.home-model-held > :is(img, canvas) { display: block; width: 100%; height: 100%; object-fit: contain; }
+.home-model[data-handoff="holding"] .home-model-image { opacity: 0; pointer-events: none; }
+/* Swap the poster with the first rendered frame so its fixed viewpoint
+   cannot ghost through a rotating model. */
+.home-model-poster { pointer-events: none; }
+.home-model[data-phase="ready"] .home-model-poster { opacity: 0; }
+.home-model:not([data-phase="ready"]) .home-model-canvas { opacity: 0; }
+.home-model-status {
+  display: grid;
+  place-content: center;
+  justify-self: center;
+  text-align: center;
+  color: var(--control-ink);
+  font: 500 12px/1.5 "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+.home-model-canvas:focus-visible,
+.home-model-tools button:focus-visible { outline: 2px solid var(--control-accent); outline-offset: 2px; }
+.home-model-tools {
+  justify-self: center;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  width: max-content;
+  min-width: 0;
+  max-width: 100%;
+  padding-block: 3px;
+  font: 500 12px/1.5 "Segoe UI", "Microsoft YaHei", sans-serif;
+  color: var(--control-ink);
+}
+.home-model-tools > span { margin-inline-end: 2px; white-space: nowrap; }
+.home-model-tools button {
+  min-height: 34px;
+  padding: 5px 9px;
+  border: 1px solid color-mix(in srgb, var(--control-accent) 56%, white);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--exhibit-wash, #eaf4f4) 24%, white);
+  color: var(--control-ink);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  .home-model-tools button:hover:not(:disabled) { border-color: var(--control-accent); background: var(--exhibit-wash, #eaf4f4); }
+}
+.home-model-zoom { display: inline-flex; }
+.home-model-zoom button { width: 34px; padding-inline: 0; font: 550 19px/1 var(--display); }
+.home-model-zoom button:first-child { border-radius: 3px 0 0 3px; }
+.home-model-zoom button:last-child { margin-inline-start: -1px; border-radius: 0 3px 3px 0; }
+.home-model-zoom button:focus-visible { position: relative; z-index: 1; }
+.home-model-tools .home-model-orbit {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 2px 7px 2px 4px;
+}
+.orbit-globe { display: block; width: 32px; height: 26px; flex: none; color: var(--control-accent); }
+.home-model-tools .home-model-orbit[data-orbiting="true"] {
+  color: #fff;
+  background: var(--control-ink);
+  border-color: var(--control-ink);
+}
+.home-model-orbit[data-orbiting="true"] .orbit-globe { color: #d9eaea; }
+@media (hover: hover) and (pointer: fine) {
+  .home-model-tools .home-model-orbit[data-orbiting="true"]:hover { background: var(--control-ink); border-color: var(--control-accent); }
+}
+.home-model-tools .home-model-reset { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 3px 7px; }
+.home-model-compass { width: 24px; height: 24px; color: var(--control-accent); flex: none; }
+.home-model-reset-label { display: grid; justify-items: start; gap: 1px; line-height: 1.05; }
+.home-model-bearing { font: 600 10.5px/1.1 "Re3D Archivo", "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; letter-spacing: .035em; }
+@container (max-width: 330px) {
+  .home-model-tools { column-gap: 4px; }
+  .home-model-tools button { padding-inline: 6px; }
+  .home-model-tools .home-model-orbit { padding-inline: 6px; }
+  .home-model-tools .home-model-reset { padding-inline: 5px; min-width: 44px; }
+  .orbit-globe, .home-model-compass { display: none; }
+}
+@media (forced-colors: active) {
+  .home-model-compass, .orbit-globe, .home-model-orbit[data-orbiting="true"] .orbit-globe { color: ButtonText; }
+}
+@container (max-width: 420px) {
+  /* Reserve the wrapped toolbar row during loading so the two models share one frame. */
+  :is(.home-model-tools, .home-model-status) { min-height: 68px; box-sizing: border-box; }
+  .home-model-tools { align-content: center; }
+  .home-model-tools > span { flex-basis: 100%; margin: 0; text-align: center; }
+  .home-model-tools button { min-height: 36px; }
+}
+@media (pointer: coarse) {
+  :is(.home-model-tools, .home-model-status) { min-height: 50px; }
+  @container (max-width: 420px) {
+    :is(.home-model-tools, .home-model-status) { min-height: 78px; }
+  }
+  .home-model-key-hint { display: none; }
+  .home-model-tools button { min-height: 44px; }
+  .home-model-zoom button { width: 44px; }
+}

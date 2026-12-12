@@ -1,6 +1,6 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { Group } from "three";
+import { BoxGeometry, Group, Mesh, Vector3, type PerspectiveCamera } from "three";
 
 import type { AuthorizedFetch, ResultBranchSummary } from "./api";
 import GlbViewer from "./GlbViewer";
@@ -8,6 +8,7 @@ import GlbViewer from "./GlbViewer";
 const viewerMocks = vi.hoisted(() => ({
   loadAsync: vi.fn(),
   rendererConstructed: vi.fn(),
+  cameras: [] as { camera: PerspectiveCamera; target: Vector3 }[],
 }));
 
 vi.mock("three", async (importOriginal) => {
@@ -41,7 +42,11 @@ vi.mock("three/examples/jsm/controls/OrbitControls.js", () => ({
     screenSpacePanning = false;
     minDistance = 0;
     maxDistance = 0;
-    readonly target = { set: vi.fn() };
+    readonly target = new Vector3();
+
+    constructor(camera: PerspectiveCamera) {
+      viewerMocks.cameras.push({ camera, target: this.target });
+    }
 
     update(): void {}
     dispose(): void {}
@@ -71,6 +76,7 @@ function branches(downloadUrl: string | null): ResultBranchSummary[] {
 
 describe("GlbViewer lifecycle", () => {
   beforeEach(() => {
+    viewerMocks.cameras.length = 0;
     viewerMocks.loadAsync.mockReset();
     viewerMocks.loadAsync.mockResolvedValue({ scene: new Group() });
     viewerMocks.rendererConstructed.mockReset();
@@ -82,6 +88,75 @@ describe("GlbViewer lifecycle", () => {
       configurable: true,
       value: vi.fn(),
     });
+  });
+
+  it("carries camera direction, relative pan, zoom and XYZ only on linked branch changes", async () => {
+    const first = branches("/api/v1/jobs/job-id/artifacts/A-v4/glb")[0];
+    const second = { ...branches("/api/v1/jobs/job-id/artifacts/C/glb")[0], name: "C" };
+    const fetchAuthorized = vi.fn(async () => new Response(new Blob(["glTF"])));
+    for (const scale of [1, 3, 1]) {
+      const scene = new Group();
+      scene.add(new Mesh(new BoxGeometry(scale, scale, scale)));
+      viewerMocks.loadAsync.mockResolvedValueOnce({ scene });
+    }
+    render(<GlbViewer branches={[first, second]} executionMode="real" fetchAuthorized={fetchAuthorized} />);
+    const button = (name: string) => screen.getByRole("button", { name });
+    await screen.findByRole("button", { name: "重置视角" });
+    const { camera, target } = viewerMocks.cameras[0];
+    const fit = camera.position.length();
+    fireEvent.click(button("放大模型"));
+    expect(camera.position.length()).toBeLessThan(fit);
+    fireEvent.click(button("重置视角"));
+    expect(camera.position.length()).toBeCloseTo(fit);
+    expect(button("XYZ")).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(button("XYZ"));
+    expect(button("XYZ")).toHaveAttribute("aria-expanded", "true");
+    const axis = () => screen.getByRole("slider", { name: "模型 Y 轴旋转角度" });
+    fireEvent.change(axis(), { target: { value: "90" } });
+    target.set(1, 0, 0);
+    camera.position.set(1, 1, 2);
+    const link = screen.getByRole("checkbox", { name: "切换时沿用视角" });
+    fireEvent.click(link);
+    expect(fetchAuthorized).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("tab", { name: "C" }));
+    await screen.findByRole("button", { name: "重置视角" });
+    expect(axis()).toHaveValue("90");
+    expect(target.x).toBeCloseTo(3);
+    expect(camera.position.distanceTo(new Vector3(3, 3, 6))).toBeCloseTo(0);
+    fireEvent.click(link);
+    fireEvent.click(screen.getByRole("tab", { name: "A-v4" }));
+    await screen.findByRole("button", { name: "重置视角" });
+    expect(axis()).toHaveValue("0");
+    expect(target.length()).toBeCloseTo(0);
+    expect(fetchAuthorized).toHaveBeenCalledTimes(3);
+    expect(viewerMocks.rendererConstructed).toHaveBeenCalledTimes(1);
+  });
+
+  it("preserves relative zoom when the viewport narrows and refits reset to its new width", async () => {
+    const scene = new Group();
+    scene.add(new Mesh(new BoxGeometry(2, 2, 2)));
+    viewerMocks.loadAsync.mockResolvedValueOnce({ scene });
+    const fetchAuthorized = vi.fn(async () => new Response(new Blob(["glTF"])));
+    vi.stubGlobal("ResizeObserver", undefined);
+    try {
+      render(<GlbViewer branches={branches("/api/v1/demo.glb")} executionMode="real" fetchAuthorized={fetchAuthorized} />);
+      const reset = await screen.findByRole("button", { name: "重置视角" });
+      const stage = screen.getByRole("tabpanel");
+      const { camera } = viewerMocks.cameras[0];
+      const fit = camera.position.length();
+      fireEvent.click(screen.getByRole("button", { name: "放大模型" }));
+      const zoom = camera.position.length() / fit;
+      Object.defineProperties(stage, { clientWidth: { value: 300 }, clientHeight: { value: 600 } });
+      fireEvent(window, new Event("resize"));
+      const distance = camera.position.length();
+      fireEvent.click(reset);
+      expect(camera.aspect).toBe(.5);
+      expect(camera.position.length()).toBeGreaterThan(fit);
+      expect(distance / camera.position.length()).toBeCloseTo(zoom);
+      expect(fetchAuthorized).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("initializes once when a preview becomes available after the first render", async () => {
@@ -96,7 +171,7 @@ describe("GlbViewer lifecycle", () => {
       />,
     );
 
-    expect(screen.getByText("结果中没有可通过鉴权接口读取的 GLB 产物。"))
+    expect(screen.getByText("没有可预览的 GLB 模型。"))
       .toBeInTheDocument();
     expect(container.querySelector("canvas")).not.toBeInTheDocument();
     expect(viewerMocks.rendererConstructed).not.toHaveBeenCalled();
