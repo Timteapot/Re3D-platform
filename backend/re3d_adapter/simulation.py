@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .contracts import load_json_contract, validate_contract
+from .contracts import load_json_contract, pipeline_identity_matches, validate_contract
 from .errors import ContractValidationError, IntegrityError, SimulatedCrash
 from .events import EventJournal, utc_now
 from .input_validation import validate_task_input
@@ -19,6 +19,7 @@ BRANCH_STAGE = {
     "A-v4": "a_texturing",
     "B-v2": "b_texturing",
     "C": "c_texturing",
+    "DA3-Large-1.1": "da3_texturing",
 }
 
 
@@ -103,7 +104,7 @@ class SimulationRunner:
             "job_succeeded",
             progress={"percent": 100},
             message_code="JOB_SUCCEEDED",
-            safe_message="三条模拟分支均已完成并通过契约校验。",
+            safe_message="所选模拟分支均已完成并通过契约校验。",
         )
         return SimulationOutcome(self.layout.result_path, result, reused=False)
 
@@ -305,6 +306,8 @@ class SimulationRunner:
             result["job_id"] != request["job_id"]
             or result["request_id"] != request["request_id"]
             or result["attempt"] != request["attempt"]
+            or not pipeline_identity_matches(request, result)
+            or set(result["branches"]) != set(request["branches"])
             or result["execution_mode"] != "simulated"
         ):
             raise IntegrityError("existing result identity does not match the request")

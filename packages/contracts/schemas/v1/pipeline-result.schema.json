@@ -35,10 +35,25 @@
       "additionalProperties": false,
       "required": ["tag", "commit", "config_sha256"],
       "properties": {
-        "tag": { "const": "re3d-pipeline-v1.1.3" },
-        "commit": { "const": "e517a161b4c0895f8be4258fb339272e4f99e1d6" },
+        "tag": { "type": "string" },
+        "commit": { "type": "string" },
         "config_sha256": { "const": "9f8cbc83cb67b8313f624913686fbdc453e7572a18603d015bc198a9a92b8883" }
-      }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "tag": { "const": "re3d-pipeline-v1.2.0" },
+            "commit": { "const": "39a299ce5bcc69c3db2613ca63ee0b6e1d243e6b" }
+          }
+        },
+        {
+          "description": "Historical v1.1.3 task identity.",
+          "properties": {
+            "tag": { "const": "re3d-pipeline-v1.1.3" },
+            "commit": { "const": "e517a161b4c0895f8be4258fb339272e4f99e1d6" }
+          }
+        }
+      ]
     },
     "input_summary": {
       "type": "object",
@@ -54,11 +69,12 @@
     "branches": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["A-v4", "B-v2", "C"],
+      "minProperties": 1,
       "properties": {
         "A-v4": { "$ref": "#/$defs/branch_result" },
         "B-v2": { "$ref": "#/$defs/branch_result" },
-        "C": { "$ref": "#/$defs/branch_result" }
+        "C": { "$ref": "#/$defs/branch_result" },
+        "DA3-Large-1.1": { "$ref": "#/$defs/branch_result" }
       }
     },
     "diagnostics": {
@@ -82,11 +98,7 @@
       "then": {
         "properties": {
           "branches": {
-            "properties": {
-              "A-v4": { "properties": { "status": { "const": "succeeded" } } },
-              "B-v2": { "properties": { "status": { "const": "succeeded" } } },
-              "C": { "properties": { "status": { "const": "succeeded" } } }
-            }
+            "additionalProperties": { "properties": { "status": { "const": "succeeded" } } }
           }
         }
       }

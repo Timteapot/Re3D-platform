@@ -5,7 +5,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from backend.re3d_adapter.contracts import load_json_contract, validate_contract
+from backend.branches import BRANCH_IDS
+from backend.re3d_adapter.contracts import (
+    load_json_contract,
+    pipeline_identity_matches,
+    validate_contract,
+)
 from backend.re3d_adapter.errors import IntegrityError
 from backend.re3d_adapter.events import utc_now
 from backend.re3d_adapter.io import atomic_write_json, sha256_file
@@ -55,6 +60,8 @@ class RealEvaluator:
             or result["execution_mode"] != "real"
             or request["execution_mode"] != "real"
             or result["status"] != "succeeded"
+            or not pipeline_identity_matches(request, result)
+            or set(result["branches"]) != set(request["branches"])
         ):
             raise IntegrityError("real evaluation input identity is invalid")
         self._validate_artifacts(result)
@@ -64,6 +71,7 @@ class RealEvaluator:
             report = load_json_contract(self.layout.evaluation_path, "evaluation")
             if (
                 report["job_id"] != self.layout.job_id
+                or set(report["branches"]) != set(result["branches"])
                 or report["source_result_sha256"] != source_sha256
                 or report["rules_version"] != self.rules["rules_version"]
             ):
@@ -131,7 +139,7 @@ class RealEvaluator:
             *(branch["status"] for branch in branches.values()),
         )
         summary = {
-            "pass": "输入、SfM、三分支网格和产物完整性均通过当前结构健康规则。",
+            "pass": "输入、SfM、所选分支的网格和产物完整性均通过当前结构健康规则。",
             "warning": "重建已完成，但部分结构健康指标处于需关注范围。",
             "fail": "重建产物已生成，但至少一项结构健康规则未通过。",
         }[overall_status]
@@ -223,7 +231,7 @@ class RealEvaluator:
         branch: str,
         branch_result: dict[str, Any],
     ) -> dict[str, Any]:
-        identifier = {"A-v4": "a", "B-v2": "b", "C": "c"}[branch]
+        identifier = BRANCH_IDS[branch]
         faces = branch_result["metrics"]["faces"]
         mesh_status = (
             "pass" if faces >= self.rules["mesh_faces"]["minimum"] else "fail"

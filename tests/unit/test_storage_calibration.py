@@ -78,6 +78,21 @@ class StorageCapacityReporterTests(unittest.TestCase):
         self.assertEqual(report["final_tiers"][0]["aggregate_share_percent"], 14.29)
         self.assertNotIn(str(data_root), json.dumps(report))
 
+    def test_mixed_subsets_count_only_observed_branch_sizes(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            _write_summary(root, peak_total=100)
+            path = next((root / "jobs").glob("*/reports/storage-usage.json"))
+            summary = json.loads(path.read_text(encoding="utf-8"))
+            for stage in ("final", "peaks"):
+                summary[stage]["branches"] = [{"name": "DA3-Large-1.1", "used_bytes": 21}]
+            atomic_write_json(path, summary)
+            _write_summary(root, peak_total=150)
+            report = StorageCapacityReporter(root).build()
+        self.assertEqual(report["selection"]["complete_samples"], 2)
+        sizes = {item["name"]: item["p50_bytes"] for item in report["branches"]}
+        self.assertEqual(sizes, {"A-v4": 10, "B-v2": 10, "C": 10, "DA3-Large-1.1": 21})
+
     def test_insufficient_data_has_metrics_but_no_recommendation(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             data_root = Path(temporary) / "data"

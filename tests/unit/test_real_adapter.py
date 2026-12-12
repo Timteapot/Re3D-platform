@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import copy
 import json
+import os
+import subprocess
 import sys
 import tempfile
 import time
@@ -16,7 +18,7 @@ from backend.re3d_adapter.errors import (
     PipelineCancelled,
     PipelineTimedOut,
 )
-from backend.re3d_adapter.io import atomic_write_json
+from backend.re3d_adapter.io import atomic_write_json, sha256_file
 from backend.re3d_adapter.process import run_managed_process
 from backend.re3d_adapter.real import (
     RealDryRunRunner,
@@ -26,6 +28,7 @@ from backend.re3d_adapter.real import (
     map_re3d_step,
     parse_dry_run_steps,
     parse_re3d_step_line,
+    verify_re3d_installation,
 )
 from tests.unit.test_worker_simulation import create_task
 
@@ -57,9 +60,22 @@ def make_real_request(layout: Path, request: dict) -> dict:
     return real_request
 
 
-def create_fake_re3d(root: Path) -> None:
+def create_fake_drivers(root: Path) -> Path:
     script = root / "scripts" / "run_pipeline.py"
     script.parent.mkdir(parents=True)
+    # The local driver delegates to the same fake stages, including the
+    # supervised child-process fixture installed by the disk guard tests.
+    script.with_name("run_local_pipeline.py").write_text(
+        "import runpy, sys\nfrom pathlib import Path\n"
+        "assert '--config' not in sys.argv\n"
+        "runpy.run_path(str(Path(__file__).with_name('run_pipeline.py')))\n",
+        encoding="utf-8",
+    )
+    return script
+
+
+def create_fake_re3d(root: Path) -> None:
+    script = create_fake_drivers(root)
     lines = repr(list(FAKE_STEPS))
     script.write_text(
         f"for name in {lines}:\n    print(f'[run] {{name}}')\n",
@@ -68,8 +84,7 @@ def create_fake_re3d(root: Path) -> None:
 
 
 def create_fake_real_re3d(root: Path, *, slow: bool = False) -> None:
-    script = root / "scripts" / "run_pipeline.py"
-    script.parent.mkdir(parents=True)
+    script = create_fake_drivers(root)
     if slow:
         script.write_text(
             "import time\n"
@@ -145,6 +160,41 @@ class RealAdapterTests(unittest.TestCase):
         self.assertEqual(map_re3d_step("24a-a-verify-handoff"), ("a_fusion", "A-v4"))
         self.assertEqual(map_re3d_step("36-b-normalize"), ("b_texturing", "B-v2"))
 
+    def test_verified_export_preflight_does_not_advance_queue_twice(self) -> None:
+        observed = []
+        for label in ("A-v4", "B-v2", "C", "DA3-Large-1.1"):
+            name = f"preflight-{label}-normalize"
+            line = f"[verified-skip] {name}: D:/output/{label}/artifact_manifest.json"
+            self.assertEqual(parse_re3d_step_line(line), {
+                "action": "skip", "re3d_step": name, "platform_stage": "preparing", "branch": label,
+            })
+            RealPipelineRunner._handle_line(line, observed.append, [label])
+        self.assertEqual(observed, [])
+        RealPipelineRunner._handle_line("[verified-skip] 13-c-normalize: marker", observed.append, ["C"])
+        self.assertEqual([item["platform_stage"] for item in observed], ["c_texturing"])
+        with self.assertRaises(IntegrityError):
+            parse_re3d_step_line("[verified-skip] preflight-unknown-normalize: marker")
+
+    def test_local_entry_is_mandatory_and_does_not_relax_installation_checks(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            script = create_fake_drivers(root)
+            config = root / "configs/pipeline.json"
+            atomic_write_json(config, {})
+            atomic_write_json(config.with_name("paths.local.json"), {})
+            pin = {"commit": "a" * 40, "tag": "re3d-pipeline-v1.2.0", "config_sha256": sha256_file(config)}
+            for head, tag, status in [
+                ("b" * 40, pin["commit"], ""),
+                (pin["commit"], "b" * 40, ""),
+                (pin["commit"], pin["commit"], " M scripts/run_local_pipeline.py"),
+            ]:
+                with patch("backend.re3d_adapter.real._git_value", side_effect=[head, tag, status]):
+                    with self.assertRaises(IntegrityError):
+                        verify_re3d_installation(root, pin)
+            script.with_name("run_local_pipeline.py").unlink()
+            with self.assertRaisesRegex(IntegrityError, "missing required"):
+                verify_re3d_installation(root, pin)
+
     def test_real_process_environment_excludes_platform_credentials(self) -> None:
         environment = build_re3d_environment(
             {
@@ -173,6 +223,7 @@ class RealAdapterTests(unittest.TestCase):
             [step["sequence"] for step in steps],
             list(range(1, len(steps) + 1)),
         )
+
         self.assertEqual(
             parse_re3d_step_line("[skip] 24a-a-verify-handoff: marker"),
             {
@@ -182,6 +233,75 @@ class RealAdapterTests(unittest.TestCase):
                 "branch": "A-v4",
             },
         )
+
+    def test_selected_da3_routes_use_shared_templates_and_require_selected_outputs(self) -> None:
+        stdout = "\n".join(f"[run] {name}" for name in (
+            "01-colmap", "10-c-interface", "11-c-densify", "40-da3-inference",
+            "44-da3-fuse", "46-da3-texture", "90-da3-validate",
+        ))
+        steps = parse_dry_run_steps(stdout, ["DA3-Large-1.1"])
+        self.assertEqual({item["branch"] for item in steps}, {"shared", "DA3-Large-1.1"})
+        self.assertEqual(parse_re3d_step_line("[verified-skip] 44a-da3-verify-handoff"), {
+            "action": "skip", "re3d_step": "44a-da3-verify-handoff",
+            "platform_stage": "da3_fusion", "branch": "DA3-Large-1.1",
+        })
+        with self.assertRaises(IntegrityError):
+            parse_dry_run_steps(stdout, ["A-v4", "DA3-Large-1.1"])
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            layout, request = create_task(base)
+            runner = RealPipelineRunner(layout, re3d_root=base / "core", driver_python=Path(sys.executable))
+            for branches, ids, driver in [
+                (["B-v2"], "b", "run_local_pipeline.py"),
+                (["DA3-Large-1.1"], "da3", "shared_da3_driver.py"),
+                (["A-v4", "B-v2", "C", "DA3-Large-1.1"], "a,b,c,da3", "shared_da3_driver.py"),
+            ]:
+                command = runner.build_command({**request, "branches": branches})
+                self.assertEqual(Path(command[1]).name, driver)
+                self.assertEqual(command[command.index("--branches") + 1], ids)
+                self.assertEqual("--local-pipeline" in command, "da3" in ids)
+                self.assertEqual("--config" in command, "da3" in ids)
+                legacy = {**request["pipeline"], "tag": "re3d-pipeline-v1.1.3",
+                          "commit": "e517a161b4c0895f8be4258fb339272e4f99e1d6"}
+                old = runner.build_command({**request, "pipeline": legacy, "branches": branches})
+                self.assertEqual(Path(old[1]).name, "shared_da3_driver.py" if "da3" in ids else "run_pipeline.py")
+                self.assertIn("--config", old)
+                self.assertNotIn("--local-pipeline", old)
+
+    @unittest.skipUnless(os.environ.get("RE3D_RUN_LOCAL_PIPELINE_TESTS") == "1",
+                         "Optional sibling Re3D command planning only")
+    def test_native_plans_preserve_branch_seam_policies_and_shared_stages(self) -> None:
+        core = Path(__file__).resolve().parents[3] / "Re3D"
+        if not (core / "configs/paths.local.json").is_file():
+            self.skipTest("No local Re3D installation")
+        with tempfile.TemporaryDirectory() as temporary:
+            layout, request = create_task(Path(temporary))
+            atomic_write_json(layout.resolve("runtime/work/input/input-manifest.json"),
+                              {"uniform_size": [1024, 768]})
+            runner = RealDryRunRunner(layout, re3d_root=core, driver_python=Path(sys.executable))
+            routes = ["A-v4", "B-v2", "C", "DA3-Large-1.1"]
+            for selected in (routes[:3], routes, routes[3:], ["B-v2", routes[3]]):
+                with self.subTest(selected=selected):
+                    command = runner.build_command({**request, "branches": selected})
+                    plan = subprocess.run(
+                        [command[0], "-B", *command[1:]], cwd=core, capture_output=True,
+                        text=True, encoding="utf-8", timeout=30, env=build_re3d_environment(),
+                    )
+                    self.assertEqual(plan.returncode, 0, plan.stderr)
+                    steps = parse_dry_run_steps(plan.stdout, selected)
+                    self.assertEqual(sum(s["re3d_step"] == "11-c-densify" for s in steps), 1)
+                    lines = plan.stdout.splitlines()
+                    for label, stage in zip(routes, ("26-a", "36-b", "13-c", "46-da3")):
+                        texture = f"[run] {stage}-texture"
+                        if label not in selected:
+                            self.assertNotIn(texture, lines)
+                            continue
+                        args = lines[lines.index(texture) + 1]
+                        self.assertIn("--global-seam-leveling 0", args)
+                        self.assertIn(f"--local-seam-leveling {int(label in ('B-v2', 'C'))}", args)
+                    if routes[3] in selected:
+                        self.assertEqual(steps[-1]["re3d_step"], "90-da3-validate")
+                        self.assertIn("--branches " + " ".join(selected) + " --report", plan.stdout)
 
     def test_builds_isolated_command_and_writes_dry_run_report(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -206,6 +326,7 @@ class RealAdapterTests(unittest.TestCase):
             outcome = runner.run()
             self.assertEqual(outcome.report["status"], "pass")
             self.assertEqual(outcome.report["operation"], "real_pipeline_dry_run")
+            self.assertEqual(outcome.report["command_contract"]["script"], "scripts/run_local_pipeline.py")
             self.assertEqual(outcome.report["step_count"], len(FAKE_STEPS))
             self.assertTrue(outcome.report_path.is_file())
             self.assertTrue(runner.log_path.is_file())
@@ -217,7 +338,7 @@ class RealAdapterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             base = Path(temporary)
             layout, request = create_task(base)
-            make_real_request(layout.request_path, request)
+            request = make_real_request(layout.request_path, request)
             fake_re3d = base / "Re3D"
             create_fake_real_re3d(fake_re3d)
             observed_steps: list[dict[str, str]] = []
@@ -250,6 +371,17 @@ class RealAdapterTests(unittest.TestCase):
             repeated = runner.run(poll_seconds=0.01)
             self.assertTrue(repeated.reused)
             self.assertTrue(RealEvaluator(layout).run().reused)
+
+            # The result and its evaluation hash still match each other.
+            request["pipeline"].update(
+                tag="re3d-pipeline-v1.1.3",
+                commit="e517a161b4c0895f8be4258fb339272e4f99e1d6",
+            )
+            atomic_write_json(layout.request_path, request)
+            with self.assertRaisesRegex(IntegrityError, "existing real result identity"):
+                runner.run(poll_seconds=0.01)
+            with self.assertRaisesRegex(IntegrityError, "real evaluation input identity"):
+                RealEvaluator(layout).run()
 
     def test_real_pipeline_rejects_mismatched_recovered_result(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

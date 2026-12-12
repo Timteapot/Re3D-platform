@@ -13,6 +13,7 @@ from apps.api.transfers import (
     transfer_limit_http_exception,
 )
 from backend.auth import UserIdentity
+from backend.branches import BranchName, TaskMode
 from backend.jobs import TaskSubmissionLimitError
 from backend.transfers import TransferLimitExceededError, TransferLimitService
 from backend.uploads import (
@@ -82,6 +83,8 @@ ExecutionMode = Literal["simulated", "real"]
 
 
 class UploadSubmitRequest(BaseModel):
+    task_mode: TaskMode = "standard"
+    branches: list[BranchName] | None = Field(default=None, min_length=1, max_length=4)
     execution_mode: ExecutionMode | None = None
 
 
@@ -253,6 +256,8 @@ def create_upload_router(
                 upload_id=upload_id,
                 user_id=user.id,
                 execution_mode=execution_mode,
+                task_mode=payload.task_mode if payload else "standard",
+                branches=payload.branches if payload else None,
             )
         except UploadNotFoundError as exc:
             raise HTTPException(status_code=404, detail="upload not found") from exc

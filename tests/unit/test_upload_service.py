@@ -326,6 +326,27 @@ class UploadServiceTests(unittest.TestCase):
                 original_name="unsupported.gif",
             )
 
+    def test_selection_defaults_and_immutable_retries(self) -> None:
+        upload = self._prepare_upload(self.service, "compare-all-routes")
+        arguments = {"upload_id": upload["upload_id"], "user_id": self.user_id}
+        for invalid in ([], ["C", "C"], ["unknown"]):
+            with self.assertRaises(UploadValidationError):
+                self.service.submit(**arguments, branches=invalid)
+        job = self.service.submit(**arguments, task_mode="selection")
+        path = self.data_root / "jobs" / str(job["id"]) / "manifests/pipeline-request.json"
+        original = path.read_bytes()
+        request = json.loads(original)
+        self.assertEqual(request["task_mode"], "selection")
+        self.assertEqual(request["branches"], ["A-v4", "B-v2", "C", "DA3-Large-1.1"])
+        repeated = self.service.submit(**arguments, task_mode="selection",
+                                       branches=list(reversed(request["branches"])))
+        self.assertEqual(repeated["id"], job["id"])
+        with self.assertRaises(UploadConflictError):
+            self.service.submit(**arguments)
+        with self.assertRaises(UploadConflictError):
+            self.service.submit(**arguments, task_mode="selection", branches=["DA3-Large-1.1"])
+        self.assertEqual(path.read_bytes(), original)
+
     def test_submission_requires_three_untampered_images(self) -> None:
         upload, _ = self.service.create(
             user_id=self.user_id,

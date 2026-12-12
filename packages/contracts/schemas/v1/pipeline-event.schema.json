@@ -106,7 +106,7 @@
       "pattern": "^[a-f0-9]{64}$"
     },
     "branch": {
-      "enum": ["shared", "A-v4", "B-v2", "C"]
+      "enum": ["shared", "A-v4", "B-v2", "C", "DA3-Large-1.1"]
     },
     "stage": {
       "enum": [
@@ -128,6 +128,12 @@
         "b_fusion",
         "b_meshing",
         "b_texturing",
+        "da3_inference",
+        "da3_calibration",
+        "da3_cross_view",
+        "da3_fusion",
+        "da3_meshing",
+        "da3_texturing",
         "output_validation",
         "evaluation",
         "cleanup"

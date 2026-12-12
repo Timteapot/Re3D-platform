@@ -14,6 +14,14 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_ROOT = PROJECT_ROOT / "packages" / "contracts" / "schemas" / "v1"
 
 
+def pipeline_identity_matches(request: dict[str, Any], result: dict[str, Any]) -> bool:
+    """Compare two validated contracts against each other, including archived releases."""
+    return all(
+        request["pipeline"][key] == result["pipeline"][key]
+        for key in ("tag", "commit", "config_sha256")
+    )
+
+
 @lru_cache(maxsize=None)
 def contract_validator(name: str) -> Draft202012Validator:
     schema_path = SCHEMA_ROOT / f"{name}.schema.json"

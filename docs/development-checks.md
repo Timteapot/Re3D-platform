@@ -52,13 +52,13 @@ pwsh -NoProfile -File scripts/check.ps1 -Component backend -Install -PythonPath 
 - 默认门禁验证模拟链路、契约、平台逻辑、Windows 进程监督与前端行为。阶段规划单元测试使用合成外部配置；它验证平台编排合同，不证明真实算法脚本或 GPU 已运行。
 - Windows 监督进程死亡测试使用真实基础解释器，避免虚拟环境启动器影响 Job Object 句柄生命周期；合成监督脚本显式复用父测试进程的导入路径，不要求基础 Python 全局安装项目依赖。
 - 监督进程的 stdout/stderr 写入测试临时文件；进程树未就绪时，失败信息包含退出码和各输出最后 4 KiB，随 pytest 失败日志保留。
-- 本机冻结算法规划检查需要兄弟 `Re3D` 仓库。要显式执行这项检查，可单独运行以下命令；它不会执行真实重建：
+- 本机规划检查分两部分。平台适配器使用兄弟 `Re3D` 仓库的 v1.2.0 与本地路径配置。独立长测仍依赖 v1.1.3，须将 `RE3D_FROZEN_EXPERIMENT_ROOT` 指向含 `configs/paths.local.json` 的 v1.1.3 独立目录，未设置时会在兄弟仓库查找。以下命令只检查规划，不执行真实重建。
 
 ```powershell
 $previousLocalPipelineTests = $env:RE3D_RUN_LOCAL_PIPELINE_TESTS
 $env:RE3D_RUN_LOCAL_PIPELINE_TESTS = '1'
 try {
-  ./.venv/Scripts/python.exe -m pytest tests/unit/test_high_profile.py -q
+  ./.venv/Scripts/python.exe -m pytest tests/unit/test_high_profile.py tests/unit/test_real_adapter.py -q -rs
 } finally {
   $env:RE3D_RUN_LOCAL_PIPELINE_TESTS = $previousLocalPipelineTests
 }

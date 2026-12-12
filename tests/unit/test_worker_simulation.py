@@ -196,6 +196,28 @@ class SimulationRunnerTests(unittest.TestCase):
             self.assertEqual(layout.events_path.read_bytes(), event_bytes)
             self.assertEqual(first.result, second.result)
 
+    def test_reuse_requires_matching_pipeline_even_for_valid_historical_identity(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            layout, request = create_task(Path(temporary))
+            runner = SimulationRunner(layout, worker_id="test-worker")
+            result = runner.run().result
+            result["pipeline"].update(
+                tag="re3d-pipeline-v1.1.3",
+                commit="e517a161b4c0895f8be4258fb339272e4f99e1d6",
+            )
+            validate_contract("pipeline-result", result)
+            atomic_write_json(layout.result_path, result)
+            with self.assertRaises(IntegrityError):
+                runner.run()
+            with self.assertRaises(IntegrityError):
+                SimulationEvaluator(layout).run()
+
+            request.pop("task_mode", None)
+            request["pipeline"].update(result["pipeline"])
+            atomic_write_json(layout.request_path, request)
+            self.assertTrue(runner.run().reused)
+            self.assertFalse(SimulationEvaluator(layout).run().reused)
+
     def test_recovers_after_interruption_without_duplicate_artifact_event(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             layout, _ = create_task(Path(temporary))
@@ -244,6 +266,20 @@ class SimulationRunnerTests(unittest.TestCase):
             atomic_write_json(layout.request_path, request)
             with self.assertRaises(IntegrityError):
                 SimulationRunner(layout, worker_id="test-worker").run()
+
+    def test_partial_result_cannot_complete_or_evaluate_a_four_branch_request(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            layout, request = create_task(Path(temporary))
+            request.update(task_mode="selection", branches=["A-v4", "B-v2", "C", "DA3-Large-1.1"])
+            atomic_write_json(layout.request_path, request)
+            runner = SimulationRunner(layout, worker_id="test-worker")
+            result = runner.run().result
+            result["branches"].pop("DA3-Large-1.1")
+            atomic_write_json(layout.result_path, result)
+            with self.assertRaises(IntegrityError):
+                runner.run()
+            with self.assertRaises(IntegrityError):
+                SimulationEvaluator(layout).run()
 
     def test_reused_result_rejects_tampered_artifact(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

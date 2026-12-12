@@ -41,14 +41,25 @@
       "required": ["name", "tag", "commit", "config_sha256"],
       "properties": {
         "name": { "const": "Re3D" },
-        "tag": { "const": "re3d-pipeline-v1.1.3" },
-        "commit": {
-          "const": "e517a161b4c0895f8be4258fb339272e4f99e1d6"
+        "tag": { "type": "string" },
+        "commit": { "type": "string" },
+        "config_sha256": { "const": "9f8cbc83cb67b8313f624913686fbdc453e7572a18603d015bc198a9a92b8883" }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "tag": { "const": "re3d-pipeline-v1.2.0" },
+            "commit": { "const": "39a299ce5bcc69c3db2613ca63ee0b6e1d243e6b" }
+          }
         },
-        "config_sha256": {
-          "const": "9f8cbc83cb67b8313f624913686fbdc453e7572a18603d015bc198a9a92b8883"
+        {
+          "description": "Historical v1.1.3 task identity.",
+          "properties": {
+            "tag": { "const": "re3d-pipeline-v1.1.3" },
+            "commit": { "const": "e517a161b4c0895f8be4258fb339272e4f99e1d6" }
+          }
         }
-      }
+      ]
     },
     "input": {
       "type": "object",
@@ -62,8 +73,13 @@
         "total_bytes": { "type": "integer", "minimum": 1 }
       }
     },
+    "task_mode": { "enum": ["standard", "selection"] },
     "branches": {
-      "const": ["A-v4", "B-v2", "C"]
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "uniqueItems": true,
+      "items": { "enum": ["A-v4", "B-v2", "C", "DA3-Large-1.1"] }
     },
     "storage": {
       "type": "object",

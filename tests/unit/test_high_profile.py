@@ -107,7 +107,10 @@ class HighProfileTests(unittest.TestCase):
     @unittest.skipUnless(os.environ.get('RE3D_RUN_LOCAL_PIPELINE_TESTS') == '1',
                          'Set RE3D_RUN_LOCAL_PIPELINE_TESTS=1 for the separate local frozen pipeline check')
     def test_local_native_planner_no_execution_or_runtime_data_creation(self):
-        pipeline = Path(__file__).resolve().parents[3] / 'Re3D'
+        # This independent experiment still pins v1.1.3. The platform checkout
+        # next door may already be on a later web pipeline release.
+        pipeline = Path(os.environ.get('RE3D_FROZEN_EXPERIMENT_ROOT') or
+                        Path(__file__).resolve().parents[3] / 'Re3D').resolve()
         if not (pipeline / 'configs/pipeline.json').is_file():
             self.skipTest('Separate local frozen pipeline checkout not available')
         self.assertEqual(file_sha(pipeline / 'configs/pipeline.json'), BASE_CONFIG_SHA)
