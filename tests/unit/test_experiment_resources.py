@@ -81,20 +81,22 @@ class ExperimentResourceTests(unittest.TestCase):
             monitor.close()
         self.temporary.cleanup()
 
-    def monitor(self, **kwargs):
+    def monitor(self, *, normal_intervals=False, **kwargs):
+        # Accelerated probes also expire after just 200 ms. Threshold tests
+        # should survive a slow initial log flush and observe the next reading.
         monitor = ExperimentResourceMonitor(
             experiment_root=self.root, sample_path=self.root / "resources.jsonl",
             limits=kwargs.pop("limits", ResourceLimits()),
             host_reader=kwargs.pop("host_reader", self.host),
             gpu_reader=kwargs.pop("gpu_reader", self.gpu),
             directory_reader=kwargs.pop("directory_reader", self.directory),
-            _test_intervals=(0.05, 0.05, 0.05), **kwargs,
+            _test_intervals=None if normal_intervals else (0.05, 0.05, 0.05), **kwargs,
         )
         self.monitors.append(monitor)
         return monitor
 
-    def wait_trip(self, monitor, expected):
-        deadline = time.monotonic() + 2
+    def wait_trip(self, monitor, expected, *, sample_interval=0):
+        deadline = time.monotonic() + sample_interval + 2
         while time.monotonic() < deadline:
             try:
                 monitor.check_health()
@@ -129,10 +131,10 @@ class ExperimentResourceTests(unittest.TestCase):
         self.assertNotIn(str(self.root), evidence)
 
     def test_low_disk_inclusive_and_sticky_after_recovery(self):
-        monitor = self.monitor()
+        monitor = self.monitor(normal_intervals=True)
         monitor.start()
         self.host.free = 20 * GIB
-        first = self.wait_trip(monitor, "LOW_DISK_AUTO_STOPPED")
+        first = self.wait_trip(monitor, "LOW_DISK_AUTO_STOPPED", sample_interval=monitor.limits.guard_interval_seconds)
         self.host.free = 100 * GIB
         with self.assertRaises(ResourceTrip) as caught:
             monitor.check_health()
@@ -140,16 +142,16 @@ class ExperimentResourceTests(unittest.TestCase):
         self.assertEqual(first.metrics["free_bytes"], 20 * GIB)
 
     def test_low_ram_inclusive(self):
-        monitor = self.monitor()
+        monitor = self.monitor(normal_intervals=True)
         monitor.start()
         self.host.available = 32 * GIB
-        self.wait_trip(monitor, "LOW_RAM_AUTO_STOPPED")
+        self.wait_trip(monitor, "LOW_RAM_AUTO_STOPPED", sample_interval=monitor.limits.guard_interval_seconds)
 
     def test_low_vram_inclusive(self):
-        monitor = self.monitor()
+        monitor = self.monitor(normal_intervals=True)
         monitor.start()
         self.gpu.free = 2 * GIB
-        self.wait_trip(monitor, "LOW_VRAM_AUTO_STOPPED")
+        self.wait_trip(monitor, "LOW_VRAM_AUTO_STOPPED", sample_interval=monitor.limits.resource_interval_seconds)
 
     def test_unavailable_gpu_blocks_startup_without_exception_details(self):
         self.gpu.error = RuntimeError("secret path and password")
@@ -322,10 +324,10 @@ class ExperimentResourceTests(unittest.TestCase):
         self.assertIsNone(monitor.summary()["trip"])
 
     def test_finish_reports_a_sticky_guard_trip(self):
-        monitor = self.monitor()
+        monitor = self.monitor(normal_intervals=True)
         monitor.start()
         self.host.free = 20 * GIB
-        self.wait_trip(monitor, "LOW_DISK_AUTO_STOPPED")
+        self.wait_trip(monitor, "LOW_DISK_AUTO_STOPPED", sample_interval=monitor.limits.guard_interval_seconds)
         with self.assertRaises(ResourceTrip):
             monitor.finish()
         monitor.close()
