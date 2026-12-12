@@ -9,7 +9,7 @@
   → FastAPI 从 Bearer token 取得用户并创建 simulated 任务
   → 写入 Re3D-data/jobs/<job_uuid> 和 PostgreSQL
   → 独立 Worker 取得 gpu:0 租约
-  → 生成 A-v4 / B-v2 / C 三个最小 GLB
+  → 为所选路线各生成一个最小 GLB
   → 生成模拟结构健康报告
   → PostgreSQL 状态变为 succeeded
   → FastAPI 查询任务终态
@@ -149,9 +149,11 @@ Invoke-RestMethod `
 
 浏览器任务详情页使用 `GET /api/v1/jobs/{job_id}/events` 接收 SSE。由于访问令牌不放在 URL 中，前端使用带 `Authorization` 请求头的 Fetch 流读取事件，而不是原生 `EventSource`；连接失败时保留 5 秒轮询作为降级路径。终态任务发送最后一个状态事件后主动关闭流。
 
-成功任务的详情响应为每个产物提供受控 `download_url`。浏览器仍使用带 `Authorization` 请求头的 Fetch 获取二进制 Blob，再触发本地保存，不把 access token 放进查询参数或普通链接。服务端只接受固定的 A-v4/B-v2/C 和 glb/obj/mtl/texture 选择器，并在返回文件前复核所有权、成功终态、契约路径、大小和 SHA-256。完整边界见 [`artifact-downloads.md`](artifact-downloads.md)。
+成功任务的详情响应为每个产物提供受控 `download_url`。浏览器仍使用带 `Authorization` 请求头的 Fetch 获取二进制 Blob，再触发本地保存，不把 access token 放进查询参数或普通链接。服务端只接受任务已选择的 A-v4/B-v2/C/DA3-Large-1.1 和 glb/obj/mtl/texture 选择器，并在返回文件前复核所有权、成功终态、契约路径、大小和 SHA-256。完整边界见 [`artifact-downloads.md`](artifact-downloads.md)。
 
-任务目录包含：
+提交支持 `task_mode` 和 `branches`。普通任务（`standard`）默认 A-v4、B-v2、C，选型任务（`selection`）默认再包含 DA3-Large-1.1。显式选择时，两种任务均支持四条路线的任意非空无重复组合。选型任务展示各路线的结果，不自动选优。
+
+以默认普通模拟任务为例，任务目录包含：
 
 ```text
 Re3D-data/jobs/<job_uuid>/
@@ -183,7 +185,7 @@ Re3D-data/jobs/<job_uuid>/
 | GET | `/api/v1/jobs` | 列出当前用户最近的任务 |
 | POST | `/api/v1/development/simulated-jobs` | 以当前登录用户创建幂等模拟任务 |
 | GET | `/api/v1/jobs/{job_id}` | 查询当前用户的任务 |
-| GET | `/api/v1/jobs/{job_id}/detail` | 返回契约校验后的输入、三分支结果和评估摘要 |
+| GET | `/api/v1/jobs/{job_id}/detail` | 返回契约校验后的输入、所选路线的结果和评估摘要 |
 | GET | `/api/v1/jobs/{job_id}/artifacts/{branch}/{kind}` | 下载当前用户成功任务中通过完整性复核的固定产物 |
 | GET | `/api/v1/jobs/{job_id}/events` | 返回当前用户任务的 SSE 状态流 |
 | POST | `/api/v1/jobs/{job_id}/cancel` | 取消当前用户的任务 |

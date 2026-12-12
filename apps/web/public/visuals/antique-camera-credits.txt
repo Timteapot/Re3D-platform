@@ -1,0 +1,18 @@
+Antique Camera
+
+Model by Maximillan Kamps for UX3D, 2018. Khronos lists the model under
+Creative Commons Zero v1.0 Universal (CC0). The embedded UX3D leg mark
+belongs to UX3D and is presented in its original context under the upstream
+mark notice. That notice grants no separate rights to use the logo elsewhere.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Source and author credit
+https://github.com/KhronosGroup/glTF-Sample-Assets/tree/e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea/Models/AntiqueCamera
+UX3D mark notice
+https://github.com/KhronosGroup/glTF-Sample-Assets/blob/e124e8d8d7330a5372bc2b4d00d39a4a9d7997ea/LICENSES/LicenseRef-LegalMark-UX3D.txt
+
+For the homepage, Re3D re-encoded the six embedded 2048 x 2048 texture maps
+as JPEGs and rendered a transparent WebP from the resulting GLB. The original
+geometry, material parameters, UVs, texture dimensions and nodes are retained.
+Upstream GLB SHA-256 ae89695479ad997f09ebea8060a5ad01312ad8fe7ffb92f73b4e895109feecd2
+Homepage GLB SHA-256 6809a9bf3aa67edaba44e7b24edb0fc6769e2bd0cdbfb598fd21be1785a6abf8

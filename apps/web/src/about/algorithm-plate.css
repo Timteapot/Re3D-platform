@@ -1,0 +1,215 @@
+.algorithm-plate {
+  --drawing-ink: #214b67;
+  --drawing-teal: #087c81;
+  --mesh-ink: #396e7a;
+  --construction: #a3bac3;
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.algorithm-plate .graphite-navy { fill: var(--drawing-ink); }
+.algorithm-plate .graphite-teal { fill: var(--drawing-teal); }
+.algorithm-plate .graphite-mesh { fill: var(--mesh-ink); }
+.algorithm-plate .plate-construction { stroke: var(--construction); stroke-width: .8; }
+.algorithm-plate .plate-plane { stroke: var(--navy-stroke); stroke-width: 1.55; }
+.algorithm-plate .plate-glass { fill: #1c829320; stroke: var(--navy-stroke); stroke-width: 1.55; }
+.algorithm-plate .plate-film-axes { stroke: #78a1ac; stroke-width: .9; }
+.algorithm-plate .plate-rays { stroke: var(--teal-stroke); stroke-width: 2.35; }
+.algorithm-plate .plate-near-rays { stroke: var(--navy-stroke); stroke-width: 1.85; }
+.algorithm-plate .plate-points { fill: var(--drawing-teal); stroke: white; stroke-width: 1; }
+.algorithm-plate .pose-target { fill: none; stroke: var(--drawing-teal); stroke-width: .9; }
+.pose-section { fill: #178b9530; fill-opacity: .55; }
+.pose-baseline { stroke: #53778e; stroke-width: 1.1; stroke-dasharray: 2 4; }
+.algorithm-plate .pose-angle { stroke: var(--drawing-teal); stroke-width: 1.3; fill: none; }
+.depth-measure-bar { stroke-width: 2.25; }
+.depth-ruler-axes path { stroke: var(--construction); stroke-width: .85; }
+.plate-disparity .depth-ruler-axes text { font-size: 12px; }
+.depth-far-gauge .depth-measure-bar { stroke: var(--teal-stroke); }
+.depth-near-gauge .depth-measure-bar { stroke: var(--navy-stroke); }
+.depth-far-gauge text, .depth-near-gauge text { stroke: none; }
+.algorithm-plate .plate-ink-dots { fill: var(--drawing-ink); }
+.algorithm-plate .plate-measure { stroke: #6c8e9b; stroke-width: 1; }
+.algorithm-plate .plate-label {
+  fill: var(--drawing-ink);
+  font: italic 19px Georgia, "Times New Roman", serif;
+}
+.algorithm-plate .plate-note {
+  fill: var(--drawing-ink);
+  font: 15px var(--interior-type, sans-serif);
+}
+.algorithm-plate .plate-mesh { stroke: var(--mesh-stroke); stroke-width: 1.15; }
+.algorithm-plate .plate-face polygon { fill: #ebf8f1; stroke: var(--teal-stroke); stroke-width: 2.25; }
+.algorithm-plate .plate-iso-line { stroke: var(--drawing-teal); stroke-width: 1.1; stroke-dasharray: 2 2; }
+.surface-leader { stroke: #688d9c; stroke-width: .85; stroke-dasharray: 2 3; }
+.algorithm-plate .surface-detail polygon { stroke-width: 1.65; fill: #dfefee; }
+.algorithm-plate .plate-face circle { fill: var(--drawing-teal); stroke: white; stroke-width: .8; }
+.algorithm-plate .plate-reprojection { display: none; fill: var(--drawing-ink); stroke: white; stroke-width: 1; }
+.plate-surface .plate-label { paint-order: stroke; stroke: #f3f9f9; stroke-width: 3; }
+
+.baseline-control {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(8px, 1.25vw, 18px);
+  padding: 0 clamp(12px, 1.6vw, 22px);
+  background: #f4f9f9;
+  color: #285368;
+  border-top: 1px solid #d9e8ea;
+  font-size: .8125rem;
+  cursor: pointer;
+}
+.baseline-control i { font: italic 1.18em Georgia, serif; }
+.baseline-control input {
+  width: 100%; min-width: 0; height: 44px; margin: 0; padding: 0;
+  accent-color: var(--drawing-teal); cursor: ew-resize;
+}
+.baseline-control span:last-child, .algorithm-plate .depth-value { font-variant-numeric: tabular-nums; }
+.baseline-control span:last-child { font-family: var(--mono); }
+.algorithm-plate-slot:focus-within { --plate-progress: 1; }
+.algorithm-formula [data-symbol] { cursor: help; }
+.algorithm-formula [data-symbol] > span {
+  display: inline-block;
+  pointer-events: none;
+  text-decoration: underline dotted #77a8b2 1px;
+  text-underline-offset: .15em;
+}
+.algorithm-formula [data-symbol]:is(:hover, :focus) > span {
+  text-decoration: none;
+  color: #006381;
+}
+.algorithm-formula [data-symbol]:focus-visible {
+  outline: 2px solid #07787a;
+  outline-offset: 2px;
+}
+@media screen and (forced-colors: none) and (prefers-contrast: no-preference) {
+  .algorithm-formula [data-symbol]:is(:hover, :focus) > span {
+    text-shadow: 0 0 .09em #38d7ff88, 0 0 .27em #05d3c580, 0 0 .48em #008eda45;
+  }
+}
+@media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) and (prefers-contrast: no-preference) {
+  .algorithm-formula [data-symbol] > span { transition: text-shadow 160ms ease-out; }
+  .algorithm-formula [data-symbol]:is(:hover, :focus-visible) > span {
+    animation: formula-lift 320ms ease-in-out;
+  }
+  @keyframes formula-lift {
+    0%, 100% { transform: translateY(0); }
+    42% { transform: translateY(-.12em); }
+  }
+}
+.algorithm-step {
+  --highlight: #008692;
+  &:has([data-symbol="image"]:is(:hover, :focus)) .pose-observations > circle,
+  &:has([data-symbol="world"]:is(:hover, :focus)) .pose-intersection .pose-target,
+  &:has([data-symbol="sample"]:is(:hover, :focus)) .plate-sample circle {
+    stroke: var(--highlight); stroke-width: 3px; fill: #93fff1;
+  }
+  &:has([data-symbol="baseline"]:is(:hover, :focus), .baseline-control:focus-within) .measure-baseline,
+  &:has([data-symbol="focal"]:is(:hover, :focus)) .measure-focal,
+  &:has([data-symbol="depth"]:is(:hover, :focus)) .measure-depth,
+  &:has([data-symbol="disparity"]:is(:hover, :focus)) .depth-measure-bar {
+    stroke: var(--highlight); stroke-width: 4px;
+  }
+  &:has([data-symbol="v1"]:is(:hover, :focus)) .vertex-v1,
+  &:has([data-symbol="v2"]:is(:hover, :focus)) .vertex-v2,
+  &:has([data-symbol="v3"]:is(:hover, :focus)) .vertex-v3 {
+    fill: #93fff1; stroke: var(--highlight); stroke-width: 2.5px;
+  }
+}
+.algorithm-plate .plate-face .vertex-marker { fill: none; stroke: none; }
+
+@media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) and (prefers-contrast: no-preference) {
+  .algorithm-plate {
+    --progress: var(--plate-progress, var(--reveal, 1));
+    --apparatus: clamp(0, calc((var(--progress) - .06) * 4.8), 1);
+    --sightline: clamp(0, calc((var(--progress) - .20) * 2.6), 1);
+    --resolved: clamp(0, calc((var(--progress) - .62) * 4.4), 1);
+    --annotation: clamp(0, calc((var(--progress) - .77) * 4.7), 1);
+  }
+  .algorithm-plate .plate-construction { opacity: calc(.22 + .78 * var(--apparatus)); }
+  .algorithm-plate :is(.plate-plane, .plate-glass, .plate-film-axes, .plate-ink-dots) { opacity: var(--apparatus); }
+  .algorithm-plate .plate-draw {
+    stroke-dasharray: 1;
+    stroke-dashoffset: calc(1 - var(--sightline));
+  }
+  .algorithm-plate :is(.plate-measure, .plate-face) { opacity: var(--resolved); }
+  .algorithm-plate :is(.plate-label text, .plate-note, .plate-sample text) { opacity: var(--annotation); }
+  .algorithm-plate .plate-label .plate-camera-label { opacity: var(--apparatus); }
+  /* Each image dot appears when its own sightline reaches that image plane. */
+  .pose-ray-left { --sightline: clamp(0, calc((var(--progress) - .17) * 2.6), 1); }
+  .pose-ray-right { --sightline: clamp(0, calc((var(--progress) - .39) * 2.5), 1); }
+  .plate-poses :is(.pose-observations, .plate-label) .pose-image-left { opacity: clamp(0, calc((var(--progress) - .30) * 7), 1); }
+  .plate-poses :is(.pose-observations, .plate-label) .pose-image-right { opacity: clamp(0, calc((var(--progress) - .53) * 7), 1); }
+  .pose-intersection { opacity: clamp(0, calc((var(--progress) - .78) * 5), 1); }
+  .pose-triangulation { opacity: clamp(0, calc((var(--progress) - .59) * 3.8), 1); }
+
+  /* Compare each pair of projected rays against a ruler with the same zero. */
+  .plate-depth {
+    --far: clamp(0, calc((var(--progress) - .18) * 3.7), 1);
+    --near: clamp(0, calc((var(--progress) - .48) * 3.7), 1);
+    --far-ruler: clamp(0, calc((var(--progress) - .40) * 4.4), 1);
+    --near-ruler: clamp(0, calc((var(--progress) - .70) * 3.6), 1);
+  }
+  .depth-far-rays { --sightline: var(--far); }
+  .plate-depth .plate-near { --sightline: var(--near); opacity: var(--near); }
+  .plate-depth .depth-far-points, .plate-depth .depth-far-name, .depth-far-gauge, .depth-ruler-axes { opacity: var(--far-ruler); }
+  .depth-near-gauge { opacity: var(--near-ruler); }
+  .plate-disparity .plate-note { opacity: var(--far-ruler); }
+  .depth-measure-bar { transform-box: fill-box; transform-origin: left center; }
+  .depth-far-gauge .depth-measure-bar { transform: scaleX(var(--far-ruler)); }
+  .depth-near-gauge .depth-measure-bar { transform: scaleX(var(--near-ruler)); }
+
+  /* Advance the triangulation across the samples before shading each column. */
+  .plate-surface .plate-mesh .plate-draw {
+    --edge-start: calc(.12 + var(--column) * .084);
+    --sightline: clamp(0, calc((var(--progress) - var(--edge-start)) * 4.6), 1);
+    fill-opacity: clamp(0, calc((var(--progress) - var(--edge-start) - .16) * 5), 1);
+  }
+  .plate-surface .plate-face, .surface-leader { opacity: var(--annotation); }
+  .algorithm-story:not([data-paused]) .algorithm-step[data-looping] .plate-reprojection {
+    display: block;
+    opacity: var(--annotation);
+  }
+  .plate-to-left { --image-x: -110.88px; --image-y: 109.56px; }
+  .plate-to-right { --image-x: 73.6px; --image-y: 101.12px; }
+  .algorithm-story:not([data-paused]) .algorithm-step[data-looping] .plate-reprojection circle {
+    animation: plate-project-to-image 4.8s cubic-bezier(.34,0,.26,1) infinite;
+  }
+  @keyframes plate-project-to-image {
+    0%, 10% { transform: translate(0, 0); opacity: 0; }
+    23% { opacity: .95; }
+    66% { transform: translate(var(--image-x), var(--image-y)); opacity: .95; }
+    82%, 100% { transform: translate(var(--image-x), var(--image-y)); opacity: 0; }
+  }
+  .algorithm-story:not([data-paused]) .algorithm-step[data-looping] .plate-sample {
+    animation: plate-interpolate 7s ease-in-out infinite;
+  }
+  @keyframes plate-interpolate {
+    0%, 100% { transform: translate(0, 0); }
+    25% { transform: translate(var(--sample-x), var(--sample-y)); }
+    75% { transform: translate(calc(-1 * var(--sample-x)), calc(-1 * var(--sample-y))); }
+  }
+}
+@media (forced-colors: active) {
+  .algorithm-step { --highlight: Highlight; }
+  .algorithm-formula [data-symbol]:focus { outline-color: Highlight; }
+  .algorithm-plate {
+    --drawing-ink: CanvasText;
+    --drawing-teal: LinkText;
+    --construction: GrayText;
+    background: Canvas;
+  }
+  .algorithm-plate :is(.plate-measure, .plate-film-axes, .plate-mesh) { stroke: CanvasText; }
+  .algorithm-plate .plate-mesh path:not([fill="none"]) { fill: Canvas; }
+  .algorithm-plate :is(.plate-glass, .plate-face polygon) { fill: Canvas; }
+  .algorithm-plate .pose-section { fill: none; }
+  .algorithm-plate :is(.pose-baseline, .surface-leader) { stroke: GrayText; }
+  .algorithm-plate .plate-points, .plate-surface .plate-label { stroke: Canvas; }
+}
+@media print, (forced-colors: active), (prefers-contrast: more) {
+  .algorithm-plate :is(.plate-plane, .plate-glass, .plate-near-rays, .depth-near-gauge .depth-measure-bar) { stroke: var(--drawing-ink); }
+  .algorithm-plate :is(.plate-rays, .plate-face polygon, .depth-far-gauge .depth-measure-bar) { stroke: var(--drawing-teal); }
+  .algorithm-plate .plate-mesh { stroke: var(--drawing-ink); }
+}

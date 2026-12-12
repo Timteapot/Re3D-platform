@@ -4,7 +4,7 @@
 
 初始编制：2026-09-23
 
-状态校准：2026-10-15
+管线与平台版本校准：2026-12-12，部署验收沿用原记录
 
 扩展待办登记：2026-10-29（仅规划，未实施）
 
@@ -25,7 +25,7 @@
   → 上传并校验多视图图片
   → 提交不可变输入与任务请求
   → PostgreSQL 排队与单 GPU 租约执行
-  → Re3D A-v4 / B-v2 / C
+  → Re3D A-v4 / B-v2 / C / DA3-Large-1.1（按请求选择）
   → 校验产物并生成结构健康评估
   → 在线预览、授权下载与保留审计
 ```
@@ -36,7 +36,7 @@
 |---|---|---|
 | 用户与权限 | 注册、登录、会话轮换、退出、邮箱验证、密码重置、任务所有权 | 管理员 UI、二次验证与公网验证码 |
 | 输入与调度 | 图片校验、上传会话、提交限额、配额、租约/心跳、取消、SSE 与轮询 | 扩充失败样本、压力与故障验收 |
-| 真实重建 | 固定三分支、隔离目录、取消/超时、产物哈希与结果复用 | 300 图目标机实测及恢复验证；运行中追加图片续建（阶段 F1） |
+| 真实重建 | 可选四条路线、隔离目录、取消/超时、产物哈希与结果复用 | 300 图目标机实测及恢复验证；运行中追加图片续建（阶段 F1） |
 | 结果与评估 | 授权下载、Three.js 预览、结构健康规则与报告 | 大模型浏览器性能、移动端验收、阈值校准；无真值质量评估与三分支选优（阶段 F2/F3） |
 | 部署 | 开发/测试配置、受限四服务与真实 11 图验收、生产模板 | 可恢复环境封装、公网实机验收 |
 | 内容与 UI | 主页、项目说明、认证和重建工作台 | 不新增接口的布局、按钮、动效与文案优化 |
@@ -47,8 +47,8 @@
 
 ### 3.1 管线与框架
 
-- Re3D 活动基线：`re3d-pipeline-v1.1.3`，提交 `e517a161b4c0895f8be4258fb339272e4f99e1d6`。配置和模型清单身份由 [pipeline-baseline.json](config/pipeline-baseline.json) 固定。
-- 每个任务运行 A-v4、B-v2、C；普通用户不能绕过分支或指定任意命令、路径和算法参数。
+- Re3D 活动基线：`re3d-pipeline-v1.2.0`，提交 `39a299ce5bcc69c3db2613ca63ee0b6e1d243e6b`。配置和模型清单身份由 [pipeline-baseline.json](config/pipeline-baseline.json) 固定。
+- 普通任务默认运行 A-v4、B-v2、C，选型任务默认增加 DA3-Large-1.1。用户可选择任意非空路线组合，不能指定任意命令、路径和算法参数。
 - Tesla T4 固定 MapAnything `batch_size=4`；MVSAnywhere 使用本地 DINOv2 缓存。算法行为变更须通过新版本、合同测试及真实验收追踪，不能覆盖旧标签。
 - 前端为 React / TypeScript / Vite SPA，React Router 管理路由，TanStack Query 管理服务器状态，Three.js 负责 GLB 展示。
 - API 为 FastAPI / Pydantic / Uvicorn，数据访问为 SQLAlchemy / psycopg，迁移为 Alembic；任务调度为独立 Worker 与 PostgreSQL 租约。
@@ -64,7 +64,7 @@
 input/images/                 平台安全名称的原图
 input/input-manifest.json     输入身份
 runtime/work/、logs/、metrics/ 运行文件、私有日志和资源样本
-output/A-v4/、B-v2/、C/        GLB、OBJ、MTL、纹理
+output/<所选路线>/             GLB、OBJ、MTL、纹理
 manifests/                    request、events、result、output-validation
 reports/                     evaluation、storage-usage
 ```

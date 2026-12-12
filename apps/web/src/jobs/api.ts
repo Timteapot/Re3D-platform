@@ -1,4 +1,5 @@
 import { ApiError, readApiError } from "../api/http";
+import type { RouteSelection, TaskMode } from "./branches";
 
 export interface UploadedImage {
   id: string;
@@ -64,6 +65,7 @@ export interface JobInputSummary {
   image_count: number;
   total_bytes: number;
   branches: string[];
+  task_mode?: TaskMode;
 }
 
 export interface ArtifactSummary {
@@ -181,9 +183,11 @@ export function cancelUpload(
 export function submitUpload(
   request: AuthorizedRequest,
   uploadId: string,
+  selection?: RouteSelection,
 ): Promise<Job> {
   return request<Job>(`/api/v1/uploads/${uploadId}/submit`, {
     method: "POST",
+    ...(selection ? { body: JSON.stringify(selection) } : {}),
   });
 }
 

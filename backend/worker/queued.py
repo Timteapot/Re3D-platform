@@ -349,7 +349,7 @@ class QueuedRealWorker:
                     progress={"percent": 100},
                     message_code="JOB_SUCCEEDED",
                     safe_message=(
-                        "真实 Re3D 三分支和结构健康评估已完成。"
+                        "已完成所选路线的真实重建和结构健康评估。"
                         if not outcome.reused
                         else "已恢复并验证真实 Re3D 结果。"
                     ),

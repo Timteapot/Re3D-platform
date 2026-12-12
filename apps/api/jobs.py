@@ -18,6 +18,7 @@ from apps.api.transfers import (
     transfer_limit_http_exception,
 )
 from backend.auth import UserIdentity
+from backend.branches import TaskMode
 from backend.db.errors import JobNotFoundError, QueueConflictError
 from backend.db.queue import JobQueue
 from backend.db.state_machine import JobStatus, TERMINAL_STATUSES
@@ -94,6 +95,7 @@ class JobResponse(BaseModel):
 
 
 class JobInputSummary(BaseModel):
+    task_mode: TaskMode
     image_count: int
     total_bytes: int
     branches: list[str]
@@ -163,6 +165,7 @@ class JobDetailResponse(BaseModel):
                     image_count=request["input"]["image_count"],
                     total_bytes=request["input"]["total_bytes"],
                     branches=request["branches"],
+                    task_mode=request.get("task_mode", "standard"),
                 )
                 if request is not None
                 else None

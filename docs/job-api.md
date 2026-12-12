@@ -17,6 +17,8 @@
 
 读取、下载和取消已有任务不要求邮箱已验证。development/test 的 `/api/v1/development/simulated-jobs` 创建接口要求邮箱已验证；这与上传提交接口采用同一服务端权限边界。
 
+详情的 `input` 可用时，`input.task_mode` 和 `input.branches` 返回实际提交的任务类型与路线。旧请求缺少任务类型时按 `standard` 展示。[提交方式](image-uploads.md)与执行模式独立。结果须与请求的标签、提交、配置哈希及路线集合一致，评估的路线集合也须一致。校验失败时详情状态为 `invalid`。
+
 ## 环境边界
 
 | 接口组 | development/test | restricted | production |

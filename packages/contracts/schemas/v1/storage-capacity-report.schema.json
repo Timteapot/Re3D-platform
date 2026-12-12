@@ -59,7 +59,7 @@
     },
     "branches": {
       "type": "array",
-      "maxItems": 3,
+      "maxItems": 4,
       "items": { "$ref": "#/$defs/branchStatistics" }
     },
     "recommendation": {
@@ -86,7 +86,7 @@
         "properties": {
           "task_peak_bytes": { "$ref": "#/$defs/statistics" },
           "final_tiers": { "minItems": 6 },
-          "branches": { "minItems": 3 },
+          "branches": { "minItems": 1 },
           "recommendation": { "$ref": "#/$defs/recommendation" }
         }
       },
@@ -143,7 +143,7 @@
         "aggregate_output_share_percent"
       ],
       "properties": {
-        "name": { "enum": ["A-v4", "B-v2", "C"] },
+        "name": { "enum": ["A-v4", "B-v2", "C", "DA3-Large-1.1"] },
         "p50_bytes": { "type": "integer", "minimum": 0 },
         "p95_bytes": { "type": "integer", "minimum": 0 },
         "maximum_bytes": { "type": "integer", "minimum": 0 },

@@ -1,0 +1,310 @@
+.workbench-icon { flex: none; display: block; }
+
+.page:is(.workspace-page, .job-detail-page) {
+  --ink: var(--spec-ink);
+  --deep: var(--lab-action);
+  --muted: #47616e;
+  --line: var(--spec-line);
+  --tint: #edf5f6;
+}
+.page.workspace-page .workspace-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, .63fr);
+  align-items: center;
+  gap: clamp(20px, 4vw, 60px);
+  margin-bottom: clamp(18px, 2.2vw, 30px);
+  padding: clamp(24px, 3.1vw, 44px);
+  background:
+    radial-gradient(circle at 1px 1px, #97d4de24 1px, transparent 1.2px) center / 18px 18px,
+    linear-gradient(108deg, #102f42, #124e5b);
+  color: #f6f8f8;
+}
+.page.workspace-page .workspace-header > h1 { background: none; color: inherit; }
+.workspace-page .workspace-header .storage-quota {
+  padding: 0 0 0 clamp(18px, 2.5vw, 38px);
+  margin: 0;
+  gap: 7px;
+  border: 0;
+  border-inline-start: 1px solid #57718a;
+  border-radius: 0;
+  background: transparent;
+  font-variant-numeric: tabular-nums;
+}
+.workspace-page .storage-quota :is(small, span) { color: #d1e3ef; }
+.workspace-page .storage-quota progress {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  appearance: none;
+  border: 0;
+  border-radius: 0;
+  color: #a7d7ee;
+  background: #537288;
+}
+.workspace-page .storage-quota progress::-webkit-progress-bar { background: #537288; }
+.workspace-page .storage-quota progress::-webkit-progress-value { background: #a7d7ee; }
+.workspace-page .storage-quota progress::-moz-progress-bar { background: #a7d7ee; }
+.workspace-page .workspace-grid .workspace-card {
+  border-radius: 3px;
+  padding: clamp(18px, 2.35vw, 34px);
+}
+.workspace-page .workspace-grid .upload-card { border-top: 2px solid var(--ink); background: #fff; }
+.workspace-page .workspace-grid .recent-jobs { border-top: 2px solid var(--spec-blue); background: #f5f9fa; }
+.workspace-page .upload-card .route-picker { gap: 16px; padding-block: 12px 20px; }
+.workspace-page .route-picker :is(.mode-option, .route-option) {
+  min-height: 44px;
+  border-color: #afbdc7;
+  border-radius: 3px;
+  accent-color: var(--deep);
+}
+.workspace-page .route-picker :is(.mode-option, .route-option):has(:checked) {
+  background: var(--lab-wash);
+  border-color: #6293a1;
+  color: var(--deep);
+}
+.workspace-page .route-picker input { accent-color: var(--deep); }
+.workspace-page .upload-card .file-picker {
+  gap: 6px 16px;
+  border: 1px dashed #7e9caf;
+  border-radius: 3px;
+  background: #eef5f8;
+  padding: clamp(16px, 2vw, 26px);
+}
+.workspace-page .file-picker > small { max-width: 40em; line-height: 1.65; }
+.workspace-page .file-picker small span { white-space: nowrap; }
+.job-detail-page .job-detail-header .button { gap: 1em; flex: none; }
+.job-detail-page #job-preview { scroll-margin-block-start: 18px; }
+.job-detail-page #job-preview:focus-visible { outline: 2px solid var(--spec-blue); outline-offset: 5px; }
+.workspace-page .file-picker > .workbench-icon {
+  grid-area: 1 / 2 / 3 / 3;
+  box-sizing: content-box;
+  padding: 8px;
+  border: 1px solid #98b4c5;
+  border-radius: 50%;
+  background: #fff;
+}
+.workspace-page .upload-card .privacy-note { margin: 14px 0 0; }
+.workspace-page .recent-jobs .jobs-heading { margin-bottom: 12px; }
+.workspace-page .recent-jobs .empty-state { margin: 0; padding-top: 14px; border-top: 1px solid var(--line); }
+.workspace-page .recent-jobs .job-status > span { border-radius: 2px; background: #e3e9ec; color: #3d5061; }
+@media (max-width: 740px) {
+  .page.workspace-page .workspace-header { grid-template-columns: minmax(0, 1fr); }
+  .workspace-page .workspace-header .storage-quota {
+    padding: 15px 0 0;
+    border-inline-start: 0;
+    border-block-start: 1px solid #57718a;
+  }
+}
+@media (forced-colors: active) {
+  .workspace-page .workspace-header { border: 1px solid CanvasText; }
+  .workspace-page .storage-quota progress { appearance: auto; }
+}
+.workspace-page .jobs-heading button, .job-detail-page .artifact-download-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .42em;
+}
+.workspace-page .upload-actions .button { gap: .6em; }
+.workspace-page .file-picker {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: .7rem;
+  border-color: #82b1c5;
+}
+.workspace-page .file-picker .workbench-icon {
+  color: var(--deep);
+  width: 21px;
+  height: 21px;
+}
+@media (max-width: 520px) {
+  .workspace-page .file-picker > .workbench-icon { grid-area: 1 / 2; }
+  .workspace-page .file-picker > small { grid-column: 1 / -1; }
+}
+.workspace-page .recent-jobs .job-list > article {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  --track-color: var(--spec-blue);
+}
+.job-list [data-status="succeeded"] progress { --track-color: #108579; }
+.job-list :is([data-status="cancelled"], [data-status="expired"]) progress { --track-color: #718691; }
+.job-list [data-status^="failed"] :is(.job-status strong, progress) { --track-color: #a0452c; color: var(--track-color); }
+.workspace-page .job-list progress {
+  width: 100%;
+  height: 3px;
+  background: #dce7ea;
+  border: 0;
+  appearance: none;
+  color: var(--track-color);
+}
+.workspace-page .job-list progress::-webkit-progress-bar { background: transparent; }
+.workspace-page .job-list progress::-webkit-progress-value { background: var(--track-color); }
+.workspace-page .job-list progress::-moz-progress-bar { background: var(--track-color); }
+.workspace-page .job-list > article > div:first-child strong { font-family: var(--mono); white-space: nowrap; }
+.job-detail-page .page-first-view .job-overview-grid {
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  border-radius: 3px;
+}
+.job-detail-page .job-overview-grid .overview-progress { background: var(--lab-wash); }
+.job-timeline {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: clamp(22px, 3vw, 38px) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: .875rem;
+  line-height: 1.55;
+  --current: var(--spec-blue);
+}
+.job-timeline[data-status^="failed"] { --current: #a0452c; }
+.job-timeline:is([data-status="cancelled"], [data-status="expired"]) { --current: #526573; }
+.job-timeline li {
+  position: relative;
+  padding: 19px 10px 0 0;
+  color: var(--muted);
+}
+.job-timeline li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  inset: 5px 0 auto;
+  border-top: 1px dashed var(--line);
+}
+.job-timeline li[data-recorded="true"]:has(+ [data-recorded="true"])::before { border-top: 1px solid #6093a1; }
+.job-timeline li::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 9px;
+  height: 9px;
+  background: white;
+  border: 1px solid #8ea9ae;
+  border-radius: 50%;
+}
+.job-timeline [data-recorded="true"] { color: var(--ink); }
+.job-timeline [data-recorded="true"]:not([aria-current])::after { background: var(--deep); border-color: var(--deep); }
+.job-timeline [aria-current="step"] { color: var(--current); }
+.job-timeline [aria-current="step"]::after {
+  background: var(--current);
+  border-color: var(--current);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--current) 13%, transparent);
+}
+.job-timeline :is(time, span) {
+  display: block;
+  color: var(--muted);
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+  font-size: .8125rem;
+}
+@media (max-width: 740px) {
+  .job-detail-page .page-first-view .job-overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .job-detail-page .page-first-view .overview-progress { grid-column: 1 / -1; min-height: 0; }
+  .job-timeline { grid-template-columns: minmax(0, 1fr); }
+  .job-timeline li { padding: 0 0 17px 23px; display: flex; flex-wrap: wrap; gap: 2px 8px; justify-content: space-between; }
+  .job-timeline li::after { top: 5px; }
+  .job-timeline li:not(:last-child)::before { inset: 6px auto 0 5px; border: none; border-left: 1px dashed var(--line); }
+  .job-timeline li[data-recorded="true"]:has(+ [data-recorded="true"])::before { border-top: 0; border-left: 1px solid #6093a1; }
+  .job-timeline :is(time, span) { margin: 0; }
+}
+@media (forced-colors: active) {
+  .workspace-page .job-list progress { appearance: auto; height: 8px; }
+  .job-timeline [aria-current="step"]::after { background: Highlight; }
+}
+.workspace-page .recent-jobs .job-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+}
+.workspace-page .recent-jobs .job-status a {
+  display: inline-flex;
+  align-items: center;
+  gap: .35em;
+  padding-block: .2em;
+  margin-inline-start: auto;
+}
+.workspace-page :is(.recent-jobs .job-status a, .jobs-heading button, .server-upload li button):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.workspace-page :is(.jobs-heading, .server-upload li) button {
+  padding: .4em .55em;
+  border-radius: 4px;
+}
+.workspace-page .file-picker.disabled,
+.workspace-page .route-picker fieldset:disabled label { cursor: not-allowed; }
+.workspace-page .route-picker fieldset:disabled label { opacity: .6; }
+.workspace-page .route-picker label { position: relative; }
+@media screen and (forced-colors: none) and (prefers-contrast: no-preference) {
+  .workspace-page .route-picker label::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    inset: auto 10px 0;
+    height: 2px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+  .workspace-page .route-picker label:has(input:checked)::after { transform: scaleX(1); }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .workspace-page .upload-card .file-picker:not(.disabled):hover {
+    background: #dfedf4;
+    border-color: #416b85;
+  }
+  .workspace-page .route-picker fieldset:enabled label:hover {
+    border-color: #3b8295;
+  }
+  .workspace-page .jobs-heading button:enabled:hover { background-color: #eaf5f7; }
+  .workspace-page .server-upload li button:enabled:hover { background-color: #fcece7; }
+}
+.workspace-page .jobs-heading button:enabled:active { background-color: #d8ecee; }
+.workspace-page .server-upload li button:enabled:active { background-color: #f5dcd4; }
+.workspace-page .file-picker:not(.disabled):active,
+.workspace-page .route-picker fieldset:enabled label:active {
+  border-color: var(--deep);
+  box-shadow: inset 0 -2px var(--deep);
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) and (prefers-contrast: no-preference) {
+  .workspace-page .file-picker:not(.disabled),
+  .workspace-page .route-picker fieldset:enabled label {
+    transition-property: color, border-color, background-color, box-shadow, transform;
+    transition-duration: var(--control-time);
+    transition-timing-function: var(--settle);
+  }
+  .workspace-page .route-picker fieldset:enabled label::after {
+    transition: transform 200ms cubic-bezier(.2,.78,.25,1);
+  }
+  .workspace-page :is(.jobs-heading, .server-upload li) button:enabled {
+    transition: background-color var(--control-time) var(--settle);
+  }
+  .workspace-page .file-picker { --action-shift: scale(1.15); }
+  .workspace-page .upload-actions .secondary { --action-shift: translateY(-3px); }
+  .workspace-page :is(.job-status a, .upload-actions .primary) { --action-shift: translateX(3px); }
+  .workspace-page .jobs-heading button { --action-shift: rotate(45deg); }
+  .job-detail-page .artifact-download-button { --action-shift: translateY(2px); }
+  :is(.workspace-page, .job-detail-page) button:enabled .workbench-icon,
+  .workspace-page :is(.file-picker:not(.disabled), .job-status a) .workbench-icon {
+    transition: transform 180ms cubic-bezier(.2,.78,.25,1);
+  }
+  .workspace-page .job-status a:focus-visible .workbench-icon,
+  .workspace-page .file-picker:has(+ input:focus-visible) .workbench-icon,
+  :is(.workspace-page, .job-detail-page) button:enabled:focus-visible .workbench-icon {
+    transform: var(--action-shift);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .workspace-page .route-picker fieldset:enabled label:hover:not(:active) { transform: translateY(-2px); }
+    .workspace-page .job-status a:hover .workbench-icon,
+    .workspace-page .file-picker:not(.disabled):hover .workbench-icon,
+    :is(.workspace-page, .job-detail-page) button:enabled:hover .workbench-icon {
+      transform: var(--action-shift);
+    }
+  }
+  .workspace-page .route-picker fieldset:enabled label:active { transform: translateY(1px); }
+  .workspace-page .file-picker:not(.disabled):active .workbench-icon { transform: scale(.92); }
+  .workspace-page .jobs-heading button[aria-busy="true"] .workbench-icon {
+    animation: workbench-refresh 800ms linear infinite;
+  }
+  @keyframes workbench-refresh { to { transform: rotate(1turn); } }
+}

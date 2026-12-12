@@ -14,7 +14,9 @@
 | `storage-usage` | 真实 Worker | 私有容量校准 | `storage-usage.json` |
 | `storage-capacity-report` | 运维工具 | 私有容量决策 | 标准输出 JSON |
 
-Schema 位于 `schemas/v1`，使用 JSON Schema Draft 2020-12，`contract_version` 固定为 `1.0`。首期不允许普通用户改变分支或 Re3D 基线，因此请求 Schema 将三分支 `A-v4`、`B-v2`、`C`、标签 `re3d-pipeline-v1.1.3`、提交和配置哈希固定为常量。
+Schema 位于 `schemas/v1`，使用 JSON Schema Draft 2020-12，`contract_version` 固定为 `1.0`。平台可选分支为 `A-v4`、`B-v2`、`C`、`DA3-Large-1.1`。普通模式（`standard`）默认前三条，选型模式（`selection`）默认全部四条。提交上传时可显式指定任意非空、无重复子集，服务按上述顺序写入不可变请求。历史请求缺少 `task_mode` 时按普通任务读取。结果和结构评估须恰好覆盖本次请求的分支。基线标签、提交和配置哈希继续由平台指定。
+
+新任务使用[活动管线基线](../../config/pipeline-baseline.json)中的 `re3d-pipeline-v1.2.0`。为读取历史任务，请求和结果契约仍接受 `re3d-pipeline-v1.1.3` 的原始身份。两版使用相同的配置 SHA-256，标签和 Git 提交必须按版本成对出现。读取旧文件不会升级其基线，也不会让新版 Worker 用新代码执行旧请求。
 
 请求和结果都包含 `execution_mode`。模拟 Worker 只能处理 `simulated`，真实适配器与真实队列 Worker 只能处理 `real`，两类产物不得混用。restricted/production 稳定上传只提交 `real`；development/test 默认 `simulated` 并允许显式 `real`。模拟产物用于开发和隔离测试，不代表真实重建结果。
 

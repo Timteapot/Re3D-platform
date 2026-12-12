@@ -9,8 +9,8 @@
   "finished_at": "2026-09-23T14:00:00Z",
   "duration_seconds": 7140,
   "pipeline": {
-    "tag": "re3d-pipeline-v1.1.3",
-    "commit": "e517a161b4c0895f8be4258fb339272e4f99e1d6",
+    "tag": "re3d-pipeline-v1.2.0",
+    "commit": "39a299ce5bcc69c3db2613ca63ee0b6e1d243e6b",
     "config_sha256": "9f8cbc83cb67b8313f624913686fbdc453e7572a18603d015bc198a9a92b8883"
   },
   "input_summary": {

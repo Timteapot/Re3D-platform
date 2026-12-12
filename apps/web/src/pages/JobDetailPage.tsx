@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 
 import { ApiError } from "../api/http";
 import { useAuth } from "../auth/AuthContext";
+import { readingMotion } from "../components/usePageMotion";
 import {
   cancelJob,
   fetchJobArtifact,
@@ -14,34 +15,12 @@ import {
 } from "../jobs/api";
 import { streamJobEvents } from "../jobs/events";
 import { JobTerminationNotice } from "../jobs/JobTerminationNotice";
+import { WorkbenchIcon } from "../jobs/WorkbenchIcon";
+import { JobTimeline } from "../jobs/JobTimeline";
+import { statusLabels, TERMINAL_STATUSES } from "../jobs/jobStatus";
+import { MODE_LABELS } from "../jobs/branches";
 
 const GlbViewer = lazy(() => import("../jobs/GlbViewer"));
-
-const TERMINAL_STATUSES = new Set([
-  "succeeded",
-  "failed_input",
-  "failed_pipeline",
-  "failed_evaluation",
-  "cancelled",
-  "expired",
-]);
-
-const statusLabels: Record<string, string> = {
-  queued: "排队中",
-  preparing: "准备中",
-  sfm: "相机位姿",
-  dense_reconstruction: "稠密重建",
-  meshing: "网格生成",
-  texturing: "纹理生成",
-  validating_output: "产物校验",
-  evaluating: "自动评估",
-  succeeded: "已完成",
-  cancelled: "已取消",
-  expired: "已过期",
-  failed_input: "输入失败",
-  failed_pipeline: "管线失败",
-  failed_evaluation: "评估失败",
-};
 
 const assessmentLabels: Record<string, string> = {
   pass: "通过",
@@ -163,7 +142,7 @@ export function JobDetailPage() {
   if (detail.isLoading) {
     return (
       <main className="page narrow-page">
-        <div className="status-card"><span className="spinner" /><div><h1>读取任务</h1><p>正在核对状态和任务契约。</p></div></div>
+        <div className="status-card" role="status"><span className="spinner" aria-hidden="true" /><h1>正在读取任务…</h1></div>
       </main>
     );
   }
@@ -178,13 +157,16 @@ export function JobDetailPage() {
   const value = detail.data;
   const job = value.job;
   const active = !TERMINAL_STATUSES.has(job.status);
+  const hasPreview = value.result?.branches.some((branch) =>
+    branch.artifacts.some((item) => item.kind === "glb" && item.download_url !== null),
+  );
   const connectionLabel = streamState === "live"
     ? "实时状态已连接"
     : streamState === "fallback"
       ? "实时连接中断，5 秒轮询中"
       : streamState === "connecting"
         ? "正在连接实时状态"
-        : "任务状态已终止";
+        : "正在获取状态";
 
   async function downloadArtifact(branch: string, artifact: ArtifactSummary) {
     const key = `${branch}:${artifact.kind}`;
@@ -211,71 +193,89 @@ export function JobDetailPage() {
   }
 
   return (
-    <main className="page job-detail-page">
-      <Link className="back-link job-back" to="/workspace">← 返回重建工作台</Link>
-      <header className="job-detail-header">
-        <div>
-          <p className="eyebrow">JOB DETAIL · {job.execution_mode.toUpperCase()}</p>
-          <h1>{statusLabels[job.status] ?? job.status}</h1>
-          <code>{job.job_id}</code>
-        </div>
-        <div className="job-live-state">
-          <span className={`live-dot ${streamState}`} aria-hidden="true" />
-          <span>{connectionLabel}</span>
-        </div>
-      </header>
+    <main className="page job-detail-page" ref={readingMotion}>
+      <div className="page-first-view">
+        <Link className="back-link job-back" to="/workspace">← 返回重建工作台</Link>
+        <header className="job-detail-header">
+          <div>
+            <p className="eyebrow" data-route-reveal="lead">{job.execution_mode === "simulated" ? "模拟任务" : "重建任务"}</p>
+            <h1 data-route-reveal="title">{statusLabels[job.status] ?? job.status}</h1>
+            <code>{job.job_id}</code>
+          </div>
+          {active ? (
+            <div className="job-live-state">
+              <span className={`live-dot ${streamState}`} aria-hidden="true" />
+              <span>{connectionLabel}</span>
+            </div>
+          ) : hasPreview ? (
+            <a className="button primary" href="#job-preview">查看三维模型 <span aria-hidden="true">↓</span></a>
+          ) : null}
+        </header>
 
-      {job.execution_mode === "simulated" ? (
-        <div className="simulation-banner" role="note">
-          当前展示的是开发模拟器输出：它验证队列、文件契约和评估链路，不代表真实三维重建质量。
-        </div>
-      ) : null}
-      {job.storage_cleaned_at ? (
-        <div className="simulation-banner" role="note">
-          该失败或取消任务的文件已按策略自动清理（{formatDate(job.storage_cleaned_at)}）；任务状态和错误码仍保留。
-        </div>
-      ) : null}
-      {job.input_cleaned_at || job.runtime_cleaned_at || job.artifacts_cleaned_at ? (
-        <div className="simulation-banner" role="note">
-          成功任务已执行分层保留策略：
-          {job.input_cleaned_at ? ` 原图已于 ${formatDate(job.input_cleaned_at)} 清理；` : ""}
-          {job.runtime_cleaned_at ? ` 中间文件与日志已于 ${formatDate(job.runtime_cleaned_at)} 清理；` : ""}
-          {job.artifacts_cleaned_at ? ` 可下载模型已于 ${formatDate(job.artifacts_cleaned_at)} 到期。` : ""}
-        </div>
-      ) : null}
-      {value.warning_code ? (
-        <div className="form-notice error" role="alert">
-          {warningLabels[value.warning_code] ?? "任务详情存在一致性问题。"}
-        </div>
-      ) : null}
-      {cancel.error ? <div className="form-notice error">{readableError(cancel.error)}</div> : null}
-      <JobTerminationNotice status={job.status} errorCode={job.error_code} />
+        {job.execution_mode === "simulated" ? (
+          <div className="simulation-banner" role="note">
+            这是模拟任务。产物和评分仅用于验证执行流程。
+          </div>
+        ) : null}
+        {job.storage_cleaned_at ? (
+          <div className="simulation-banner" role="note">
+            该失败或取消任务的文件已按策略自动清理（{formatDate(job.storage_cleaned_at)}）；任务状态和错误码仍保留。
+          </div>
+        ) : null}
+        {job.input_cleaned_at || job.runtime_cleaned_at || job.artifacts_cleaned_at ? (
+          <div className="simulation-banner" role="note">
+            成功任务已执行分层保留策略：
+            {job.input_cleaned_at ? ` 原图已于 ${formatDate(job.input_cleaned_at)} 清理；` : ""}
+            {job.runtime_cleaned_at ? ` 中间文件与日志已于 ${formatDate(job.runtime_cleaned_at)} 清理；` : ""}
+            {job.artifacts_cleaned_at ? ` 可下载模型已于 ${formatDate(job.artifacts_cleaned_at)} 到期。` : ""}
+          </div>
+        ) : null}
+        {value.warning_code ? (
+          <div className="form-notice error" role="alert">
+            {warningLabels[value.warning_code] ?? "任务详情存在一致性问题。"}
+          </div>
+        ) : null}
+        {cancel.error ? <div className="form-notice error">{readableError(cancel.error)}</div> : null}
+        <JobTerminationNotice status={job.status} errorCode={job.error_code} />
+        {value.input && (
+          <div className="task-route-summary">
+            <strong>{MODE_LABELS[value.input.task_mode ?? "standard"]}</strong>
+            <span>执行路线</span>
+            <ul>{value.input.branches.map((name) => <li key={name}>{name}</li>)}</ul>
+          </div>
+        )}
 
-      <section className="job-overview-grid" aria-label="任务概况">
-        <article><span>进度</span><strong>{job.progress}%</strong><progress max={100} value={job.progress}>{job.progress}%</progress></article>
-        <article><span>输入图片</span><strong>{value.input?.image_count ?? "—"}</strong><small>{value.input ? formatBytes(value.input.total_bytes) : "等待输入摘要"}</small></article>
-        <article><span>创建时间</span><strong>{formatDate(job.created_at)}</strong><small>开始：{formatDate(job.started_at)}</small></article>
-        <article><span>执行尝试</span><strong>#{job.attempt}</strong><small>状态版本 {job.version}</small></article>
-      </section>
-
-      {active ? (
-        <section className="job-action-panel">
-          <div><h2>任务仍在执行</h2><p>取消排队任务会立即终止；运行中的任务将在 Worker 下一次心跳时协作停止。</p></div>
-          <button
-            className="button danger"
-            type="button"
-            disabled={cancel.isPending || job.cancel_requested}
-            onClick={() => {
-              if (window.confirm("确定取消这个任务吗？取消终态写入后，任务文件将由 Worker 自动清理。")) cancel.mutate();
-            }}
-          >
-            {job.cancel_requested ? "已请求取消" : cancel.isPending ? "正在取消…" : "取消任务"}
-          </button>
+        <section className="job-overview-grid" aria-label="任务概况">
+          <article className="overview-progress">
+            <span id="overview-progress-label">进度</span>
+            <strong>{job.progress}%</strong>
+            <progress aria-labelledby="overview-progress-label" max={100} value={job.progress}>{job.progress}%</progress>
+          </article>
+          <article><span>输入图片</span><strong>{value.input?.image_count ?? "—"}</strong><small>{value.input ? formatBytes(value.input.total_bytes) : "等待输入摘要"}</small></article>
+          <article><span>执行尝试</span><strong>#{job.attempt}</strong><small>状态版本 {job.version}</small></article>
         </section>
-      ) : null}
+        <JobTimeline job={job} />
+
+        {active ? (
+          <section className="job-action-panel" aria-label="任务操作">
+            <p>排队任务立即取消。已启动的任务将在下一次状态检查时停止。</p>
+            <button
+              className="button danger"
+              type="button"
+              disabled={cancel.isPending || job.cancel_requested}
+              aria-busy={cancel.isPending}
+              onClick={() => {
+                if (window.confirm("确定取消这个任务吗？取消终态写入后，任务文件将由 Worker 自动清理。")) cancel.mutate();
+              }}
+            >
+              {job.cancel_requested ? "已请求取消" : cancel.isPending ? "正在取消…" : "取消任务"}
+            </button>
+          </section>
+        ) : null}
+      </div>
 
       <section className="detail-section">
-        <div className="detail-heading"><span>01</span><div><h2>三分支输出</h2><p>下载请求携带当前会话令牌；服务端会重新核对任务所有权、结果契约、文件大小和 SHA-256。</p></div></div>
+        <div className="detail-heading"><h2>路线产物</h2></div>
         {downloadError ? <div className="form-notice error" role="alert">{downloadError}</div> : null}
         {value.result ? (
           <div className="result-branch-grid">
@@ -300,9 +300,11 @@ export function JobDetailPage() {
                               type="button"
                               aria-label={`下载 ${branch.name} ${artifactLabels[artifact.kind] ?? artifact.kind}`}
                               disabled={downloading !== null}
+                              aria-busy={downloading === key}
                               onClick={() => void downloadArtifact(branch.name, artifact)}
                             >
                               {downloading === key ? "下载中…" : "下载"}
+                              <WorkbenchIcon kind="download" />
                             </button>
                           ) : <small>不可下载</small>}
                         </li>
@@ -314,14 +316,14 @@ export function JobDetailPage() {
             })}
           </div>
         ) : (
-          <p className="empty-state">{active ? "结果尚未生成。页面会随任务状态自动更新。" : "该任务没有可展示的结果摘要。"}</p>
+          <p className="empty-state">{active ? "等待重建结果…" : "此任务没有结果摘要。"}</p>
         )}
       </section>
 
-      <section className="detail-section">
-        <div className="detail-heading"><span>02</span><div><h2>在线三维预览</h2><p>查看器复用当前登录会话获取 GLB，不公开服务器文件路径或在 URL 中传递访问令牌。</p></div></div>
+      <section className="detail-section" id="job-preview" tabIndex={-1}>
+        <div className="detail-heading"><h2>三维预览</h2></div>
         {value.result ? (
-          <Suspense fallback={<div className="viewer-loading-fallback"><span className="spinner" /><span>正在加载三维查看器代码…</span></div>}>
+          <Suspense fallback={<div className="viewer-loading-fallback" role="status"><span className="spinner" aria-hidden="true" /><span>正在加载查看器…</span></div>}>
             <GlbViewer
               branches={value.result.branches}
               executionMode={job.execution_mode}
@@ -329,12 +331,12 @@ export function JobDetailPage() {
             />
           </Suspense>
         ) : (
-          <p className="empty-state">{active ? "结果生成后可在此切换三个分支并预览 GLB。" : "该任务没有可预览的重建结果。"}</p>
+          <p className="empty-state">{active ? "等待模型生成…" : "此任务没有可预览的模型。"}</p>
         )}
       </section>
 
       <section className="detail-section">
-        <div className="detail-heading"><span>03</span><div><h2>自动评估</h2><p>首期评估描述结构健康度；没有真值数据时，不把完整性检查包装成几何精度分数。</p></div></div>
+        <div className="detail-heading"><h2>结构评估</h2></div>
         {value.evaluation ? (
           <div className="evaluation-panel">
             <div className="evaluation-summary">

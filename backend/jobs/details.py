@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from backend.db.queue import JobQueue
 from backend.db.state_machine import JobStatus, TERMINAL_STATUSES
-from backend.re3d_adapter.contracts import load_json_contract
+from backend.re3d_adapter.contracts import load_json_contract, pipeline_identity_matches
 from backend.re3d_adapter.errors import AdapterError, IntegrityError
 from backend.re3d_adapter.io import sha256_file
 from backend.re3d_adapter.paths import TaskLayout
@@ -68,9 +68,15 @@ class JobDetailReader:
             result = self._load_optional(layout.result_path, "pipeline-result")
             if result is not None:
                 self._validate_result_identity(result, job)
+                if not pipeline_identity_matches(request, result):
+                    raise IntegrityError("result pipeline identity differs from request")
+                if set(result["branches"]) != set(request["branches"]):
+                    raise IntegrityError("result branches differ from request")
             evaluation = self._load_optional(layout.evaluation_path, "evaluation")
             if evaluation is not None:
                 self._validate_evaluation_identity(evaluation, layout, job)
+                if set(evaluation["branches"]) != set(request["branches"]):
+                    raise IntegrityError("evaluation branches differ from request")
         except AdapterError:
             return JobDetailSnapshot(
                 job=job,

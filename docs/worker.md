@@ -2,11 +2,15 @@
 
 ## 当前实现范围
 
-Worker 包含相互隔离的模拟消费者和真实消费者。模拟消费者用于日常前后端联调；真实消费者只领取 `execution_mode=real` 的任务，在 PostgreSQL 租约下启动固定 `re3d-pipeline-v1.1.3`，并在运行期间监督心跳、取消、请求执行预算和子进程树。该基线将 MapAnything 批量固定为 4，以适配 15 GiB Tesla T4，并使 MVSAnywhere 从本地 DINOv2 缓存确定性加载。
+Worker 包含相互隔离的模拟消费者和真实消费者。模拟消费者用于日常前后端联调；真实消费者只领取 `execution_mode=real` 的任务，在 PostgreSQL 租约下启动固定 `re3d-pipeline-v1.2.0`，并在运行期间监督心跳、取消、请求执行预算和子进程树。该基线将 MapAnything 批量固定为 4，以适配 15 GiB Tesla T4，并使 MVSAnywhere 从本地 DINOv2 缓存确定性加载。
+
+新任务使用[当前基线](../config/pipeline-baseline.json)。切换前先暂停新提交，由原版本完成排队和运行中的真实任务，再同步 API、Worker 与算法版本。队列按执行模式分配，未完成的旧请求由新版 Worker 接手会因版本校验失败。已有完整结果仍须通过原请求、版本、文件大小和哈希校验。
+
+选中 DA3-Large-1.1 时，Worker 使用共享驱动，须预先准备[离线环境与权重](https://github.com/Timteapot/Re3D/blob/re3d-pipeline-v1.2.0/docs/build/da3-offline.md)。默认从 `RE3D_ROOT` 读取，独立安装可指定 `RE3D_DA3_CODE_ROOT`、`RE3D_DA3_RUNTIME_ROOT` 和 `RE3D_DA3_PYTHON`。B-v2 和 C 只启用局部接缝校色，A-v4 和 DA3 均关闭全局与局部校色。
 
 模拟器不会启动 Re3D、不会占用 GPU，也不会把模拟指标解释为真实重建质量。请求和结果都必须包含 `execution_mode: simulated`，避免模拟数据进入真实任务统计。
 
-真实 dry-run 要求 `execution_mode: real`，会调用 Re3D `scripts/run_pipeline.py --dry-run`，但只打印预期命令，不运行 COLMAP、模型或 OpenMVS。它生成预检报告，不生成 `pipeline-result.json`，因此不能被解释为重建成功。
+真实 dry-run 要求 `execution_mode: real`，v1.2.0 按选择调用 `scripts/run_local_pipeline.py` 或 `backend/re3d_adapter/shared_da3_driver.py` 的 `--dry-run` 模式，只打印预期命令，不运行 COLMAP、模型或 OpenMVS。它生成预检报告，不生成 `pipeline-result.json`，因此不能被解释为重建成功。
 
 真实队列执行使用独立命令 `run-real-queued-once` 或持续的 `run-real-queued-loop`。没有该显式命令时，模拟 Worker 不会领取 real 任务。开发/测试环境的网页提交默认为 simulated，real 可由开发 API 显式请求；restricted/production 上传提交由服务端强制为 real。
 
@@ -21,7 +25,7 @@ Worker 包含相互隔离的模拟消费者和真实消费者。模拟消费者�
 | `events.py` | 追加 JSONL 事件、刷新磁盘、恢复连续序号并保护终态 |
 | `io.py` | 文件 SHA-256 和同目录临时文件加 `os.replace` 的原子写入 |
 | `input_validation.py` | 共享的 manifest、文件名、数量、字节数和符号链接检查 |
-| `simulation.py` | 模拟阶段、生成三分支 GLB、恢复检查点并汇总结果 |
+| `simulation.py` | 模拟阶段、按请求生成各路线的 GLB、恢复检查点并汇总结果 |
 | `real.py` | 校验 Re3D Git/配置身份、执行 dry-run/真实管线、映射步骤并汇总产物 |
 | `process.py` | 以独立进程组运行 Re3D，监督取消、超时、租约健康并终止整棵子进程树 |
 | `backend/monitoring/resources.py` | 在真实任务期间采样 CPU、内存、数据盘和 NVIDIA GPU，写入私有 JSONL |
@@ -85,7 +89,7 @@ $env:RE3D_ROOT = "D:\3Dreconstruction\Re3D"
 .\.venv\Scripts\python.exe -m apps.worker.main run-real-queued-once
 ```
 
-该命令会重新核对数据库任务所有者、attempt、执行模式、输入 manifest、Re3D Git 提交和配置哈希。运行完成后验证 `output/validation.json`，为 A-v4、B-v2、C 的 GLB、OBJ、MTL 和纹理计算大小与 SHA-256，并原子写入 `pipeline-result.json` 和 `evaluation.json`。
+该命令会重新核对数据库任务所有者、attempt、执行模式、输入 manifest、Re3D Git 提交和配置哈希。运行完成后验证 `output/validation.json`，为所选路线的 GLB、OBJ、MTL 和纹理计算大小与 SHA-256，并原子写入 `pipeline-result.json` 和 `evaluation.json`。
 
 API 在上传提交时把 `RE3D_JOB_TIMEOUT_SECONDS` 写入不可变请求；Worker 读取该请求，而不是以新的环境配置覆盖旧任务。恢复任务时扣除自任务开始以来已使用的时间。该预算监督真实管线子进程，产物归档、哈希核验和评估仍有额外耗时，不能用它替代完整任务或实例的计费时长上限。
 
@@ -144,7 +148,7 @@ API 在上传提交时把 `RE3D_JOB_TIMEOUT_SECONDS` 写入不可变请求；Wor
 - handoff、连通分量、非流形边等更完整的真实评估指标；
 - 任意时刻进程崩溃后的部分文件修复。
 
-2026-09-25 已使用 11 张真实图片完成一次从 real 入队到终态的本机 GPU 验收，A-v4、B-v2、C 三分支、产物哈希校验和结构健康评估均通过。验收环境、耗时和限制见 [`real-gpu-acceptance-2026-09-25.md`](real-gpu-acceptance-2026-09-25.md)。这证明当前本机开发闭环可执行，不代表系统已经满足公开互联网部署条件。
+2026-09-25 已使用 11 张真实图片完成一次从 real 入队到终态的本机 GPU 验收，A-v4、B-v2、C 三分支、产物哈希校验和结构健康评估均通过。验收环境、耗时和限制见 [`real-gpu-acceptance-2026-09-25.md`](real-gpu-acceptance-2026-09-25.md)。这证明当时的本机开发闭环可执行，不代表系统已经满足公开互联网部署条件。
 
 ## 生命周期集成与后续验收
 

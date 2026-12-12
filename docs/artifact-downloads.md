@@ -10,7 +10,7 @@ GET /api/v1/jobs/{job_id}/artifacts/{branch}/{kind}
 
 固定选择器：
 
-- `branch`：`A-v4`、`B-v2`、`C`；
+- `branch`：`A-v4`、`B-v2`、`C`、`DA3-Large-1.1`，只可下载任务实际包含的路线；
 - `kind`：`glb`、`obj`、`mtl`、`texture`。
 
 该路由与任务列表、详情、取消和 SSE 一样，在 development、test 和 production 环境注册。旧 `/api/v1/development/jobs/...` 路径仅在 development/test 保留为迁移兼容入口，并从 OpenAPI 隐藏。邮箱验证状态、用户级任务提交限制、单用户存储配额、普通 API 来源 IP 请求频率限制、单用户下载并发/累计字节限制和成功产物 30 天保留策略已经接入。production 注册仍只表示接口边界稳定，不代表入口流量防护、任务预留值实测校准、目标服务器保留策略观察和部署加固已经完成。

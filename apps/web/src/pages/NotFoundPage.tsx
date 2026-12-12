@@ -4,9 +4,8 @@ export function NotFoundPage() {
   return (
     <main className="page narrow-page">
       <div className="not-found">
-        <p className="eyebrow">404 / ROUTE NOT FOUND</p>
-        <h1>这个页面不存在</h1>
-        <p>地址可能已经改变，或者功能尚未加入当前开发版本。</p>
+        <p className="eyebrow">404</p>
+        <h1 data-route-reveal="title">这个页面不存在</h1>
         <Link className="button primary" to="/">返回首页</Link>
       </div>
     </main>

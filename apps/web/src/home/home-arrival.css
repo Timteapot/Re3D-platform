@@ -1,0 +1,78 @@
+@media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) and (prefers-contrast: no-preference) {
+  .home-page[data-entry="opening"] :is(.home-model-stage, .exhibit-caption, .exhibit-intro > p, .exhibit-actions, .exhibit-picker, .route-catalogue, .surface-comparison) {
+    opacity: 0;
+  }
+  .home-page[data-entry="opening"] .catalogue-intro h2 { animation: none; }
+
+  .home-page[data-entry="arriving"] :is(.home-model-stage, .exhibit-intro > p, .exhibit-actions, .exhibit-picker, .route-catalogue, .surface-comparison) {
+    animation: home-content-arrives 300ms cubic-bezier(.21,.7,.24,1) var(--arrival-delay, 0ms) backwards;
+  }
+  .home-page .exhibit-intro > p { --arrival-delay: 65ms; }
+  .home-page .exhibit-actions { --arrival-delay: 160ms; }
+  .home-page :is(.exhibit-picker, .route-catalogue, .surface-comparison) { --arrival-delay: 215ms; }
+
+  @keyframes home-content-arrives {
+    from { opacity: 0; translate: 0 5px; }
+    to { opacity: 1; translate: none; }
+  }
+
+  .home-page[data-entry="arriving"] .exhibit-caption {
+    --origin-at: 40ms;
+    --trunk-at: 100ms;
+    --fork-at: 325ms;
+    --branch-at: 350ms;
+  }
+  .home-page[data-entry="arriving"] .leader-origin {
+    animation: home-pad-arrives 100ms ease-out var(--origin-at) backwards;
+  }
+  .home-page[data-entry="arriving"] .leader-fork {
+    animation: home-pad-arrives 85ms ease-out var(--fork-at) backwards;
+  }
+  .home-page[data-entry="arriving"] .leader-reveal {
+    stroke-dasharray: 1;
+    animation: home-wire-draws var(--draw-time) linear var(--draw-at) both;
+  }
+  .leader-trunk { --draw-at: var(--trunk-at); --draw-time: 250ms; }
+  .leader-source { --draw-at: var(--branch-at); --draw-time: 210ms; }
+  .leader-switch { --draw-at: var(--branch-at); --draw-time: 275ms; }
+
+  .source-terminal, .source-note { --terminal-at: 560ms; --terminal-time: 20ms; }
+  .switch-terminal, .scene-switch { --terminal-at: 625ms; --terminal-time: 85ms; }
+  .home-page[data-entry="arriving"] .leader-terminal::before {
+    transform-origin: left center;
+    animation: home-tap-draws var(--terminal-time) linear var(--terminal-at) backwards;
+  }
+  .home-page[data-entry="arriving"] .leader-terminal i {
+    animation: home-pad-arrives 80ms ease-out calc(var(--terminal-at) + var(--terminal-time)) backwards;
+  }
+  .home-page[data-entry="arriving"] .exhibit-note {
+    animation: home-note-arrives 210ms ease-out calc(var(--terminal-at) + var(--terminal-time) + 20ms) backwards;
+  }
+
+  @keyframes home-wire-draws { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @keyframes home-tap-draws { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  @keyframes home-pad-arrives { from { opacity: 0; scale: .45; } to { opacity: 1; scale: 1; } }
+  @keyframes home-note-arrives { from { opacity: 0; } to { opacity: 1; } }
+
+  @media (max-width: 900px) {
+    .home-page[data-entry="arriving"] .exhibit-caption::before {
+      animation: home-pad-arrives 100ms ease-out var(--origin-at) backwards;
+    }
+    .source-terminal, .source-note { --terminal-at: 225ms; --terminal-time: 90ms; }
+    .switch-terminal, .scene-switch { --terminal-at: 605ms; --terminal-time: 95ms; }
+    .home-page[data-entry="arriving"] .leader-terminal::before {
+      transform-origin: center top;
+      animation: home-rail-draws 125ms linear var(--trunk-at) backwards;
+    }
+    .home-page[data-entry="arriving"] .source-terminal {
+      animation: home-rail-continues 255ms linear 225ms backwards;
+    }
+    .home-page[data-entry="arriving"] .switch-terminal::before { animation-delay: 480ms; }
+    .home-page[data-entry="arriving"] .leader-terminal::after {
+      transform-origin: left center;
+      animation: home-tap-draws var(--terminal-time) linear var(--terminal-at) backwards;
+    }
+    @keyframes home-rail-draws { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+    @keyframes home-rail-continues { from { background-size: 1px 0; } to { background-size: 1px calc(100% - 17px); } }
+  }
+}

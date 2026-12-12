@@ -17,6 +17,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError as DatabaseIntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
+from backend.branches import BRANCHES, LEGACY_BRANCHES, TaskMode
 from backend.db.models import JobUpload, JobUploadImage, ReconstructionJob
 from backend.db.queue import JobQueue
 from backend.jobs.policy import TaskSubmissionPolicy, TaskSubmissionSettings
@@ -437,11 +438,27 @@ class UploadService:
         upload_id: uuid.UUID,
         user_id: uuid.UUID,
         execution_mode: str = "simulated",
+        task_mode: TaskMode = "standard",
+        branches: list[str] | None = None,
     ) -> dict[str, Any]:
         if execution_mode not in {"simulated", "real"}:
             raise UploadValidationError(
                 "execution_mode must be simulated or real"
             )
+        if task_mode not in {"standard", "selection"}:
+            raise UploadValidationError("unknown task mode")
+        candidates = self.baseline.get("candidate_branches", self.baseline["default_branches"])
+        defaults = self.baseline["default_branches"]
+        selected = branches if branches is not None else (defaults if task_mode == "standard" else candidates)
+        if not selected or len(selected) != len(set(selected)) or not set(selected) <= set(candidates):
+            raise UploadValidationError("select unique, supported branches")
+        selected = [branch for branch in BRANCHES if branch in selected]
+        # Keep the original idempotency key for an unchanged ordinary submission.
+        # The persisted key also distinguishes changed options after artifact cleanup.
+        key_input = f"upload-submit:{upload_id}"
+        if task_mode != "standard" or tuple(selected) != LEGACY_BRANCHES:
+            key_input += f":{task_mode}:{','.join(selected)}"
+        queue_key = hashlib.sha256(key_input.encode("ascii")).hexdigest()
         try:
             with self.sessions.begin() as session:
                 upload = _locked_upload(session, upload_id, user_id)
@@ -455,6 +472,8 @@ class UploadService:
                         raise UploadConflictError(
                             "upload was already submitted with a different execution mode"
                         )
+                    if existing.idempotency_key != queue_key:
+                        raise UploadConflictError("upload was already submitted with a different branch selection")
                     return _job_snapshot(existing)
                 if upload.status != "uploading":
                     raise UploadConflictError("upload cannot be submitted")
@@ -498,14 +517,13 @@ class UploadService:
                 manifest_path = layout.resolve("input/input-manifest.json")
                 atomic_write_json(manifest_path, manifest)
                 manifest_sha256 = sha256_file(manifest_path)
-                queue_key = hashlib.sha256(
-                    f"upload-submit:{upload.id}".encode("ascii")
-                ).hexdigest()
                 request = self._build_request(
                     upload=upload,
                     manifest_sha256=manifest_sha256,
                     queue_key=queue_key,
                     execution_mode=execution_mode,
+                    task_mode=task_mode,
+                    branches=selected,
                 )
                 validate_contract("pipeline-request", request)
                 atomic_write_json(layout.request_path, request)
@@ -568,6 +586,8 @@ class UploadService:
         manifest_sha256: str,
         queue_key: str,
         execution_mode: str,
+        task_mode: TaskMode,
+        branches: list[str],
     ) -> dict[str, Any]:
         return {
             "contract_version": "1.0",
@@ -590,7 +610,8 @@ class UploadService:
                 "image_count": upload.image_count,
                 "total_bytes": upload.total_bytes,
             },
-            "branches": self.baseline["default_branches"],
+            "task_mode": task_mode,
+            "branches": branches,
             "storage": {
                 "work_path": "runtime/work",
                 "logs_path": "runtime/logs",

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from backend.branches import BranchName
 from backend.db.queue import JobQueue
 from backend.db.state_machine import JobStatus
 from backend.re3d_adapter.errors import AdapterError
@@ -14,7 +15,7 @@ from backend.re3d_adapter.paths import TaskLayout
 from .details import JobDetailReader
 
 
-ArtifactBranch = Literal["A-v4", "B-v2", "C"]
+ArtifactBranch = BranchName
 ArtifactKind = Literal["glb", "obj", "mtl", "texture"]
 
 

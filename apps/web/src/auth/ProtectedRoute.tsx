@@ -13,7 +13,6 @@ export function ProtectedRoute() {
           <span className="spinner" aria-hidden="true" />
           <div>
             <h1>正在恢复会话</h1>
-            <p>浏览器正在使用受保护的刷新 Cookie 获取短期访问令牌。</p>
           </div>
         </div>
       </main>

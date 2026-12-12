@@ -1,0 +1,233 @@
+:is(.content-page, .workspace-page, .job-detail-page, .narrow-page) {
+  --ink: #102f43;
+  --muted: #476272;
+  --line: #c6d9dd;
+  --deep: #07536a;
+  --accent: #00687a;
+  --tint: #eff8f8;
+  --interior-type: var(--display);
+  font-family: var(--interior-type);
+  line-height: 1.65;
+}
+:is(.content-page, .workspace-page, .job-detail-page, .narrow-page) :is(h1, h2, h3) {
+  color: var(--ink);
+  font-weight: 700;
+  line-height: 1.24;
+  text-wrap: balance;
+}
+:is(.content-page, .workspace-page, .job-detail-page, .narrow-page) .eyebrow {
+  font: 600 .75rem/1.5 var(--mono);
+  letter-spacing: .09em;
+}
+:is(.content-page, .workspace-page, .job-detail-page, .narrow-page) .text-link {
+  color: var(--deep);
+  font-size: .9375rem;
+  font-weight: 650;
+  text-underline-offset: .22em;
+}
+:is(.workspace-page, .job-detail-page) .form-notice {
+  border-radius: 6px;
+  font-size: .875rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+/* Project notes: align the section numbers, narrative and route specifications. */
+.content-page { max-width: 1280px; padding-block: clamp(48px, 6vw, 86px) 72px; }
+.content-page .page-intro {
+  display: grid; grid-template-columns: minmax(0, 2.45fr) minmax(205px, 1fr);
+  align-items: end; gap: clamp(24px, 4.2vw, 68px);
+  max-width: none; margin-bottom: clamp(30px, 3.7vw, 54px);
+  padding: clamp(24px, 3.1vw, 46px);
+  border-block: 1px solid #b7d2d8;
+  background: linear-gradient(110deg, #f7fbfb 12%, #eff7f8 69%, #e2f2f1);
+}
+.content-page .page-intro h1 { font-size: clamp(2.2rem, 4.6vw, 4.1rem); letter-spacing: -.035em; }
+.content-page .intro-copy > p:last-child { max-width: 36em; margin: 20px 0 0; color: var(--muted); font-size: clamp(1rem, 1.28vw, 1.18rem); line-height: 1.8; }
+.contents-links { padding-inline-start: clamp(16px, 2.1vw, 30px); border-inline-start: 1px solid #a5c9ce; }
+.contents-links a {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 44px; border-top: 1px solid #bcd4d8;
+  color: var(--deep); font-size: .9375rem; font-weight: 640; line-height: 1.45; text-decoration: none;
+}
+.contents-links a span { font-weight: 500; }
+.contents-links a:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: .22em; }
+.contents-links a:focus-visible, .content-page .content-section:focus-visible { outline: 2px solid var(--deep); outline-offset: 4px; }
+.content-page .content-section[id] { scroll-margin-top: 24px; }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) and (prefers-contrast: no-preference) {
+  .contents-links a span { transition: transform 180ms ease-out; }
+  .contents-links a:focus-visible span { transform: translate(2px, 2px); }
+  @media (hover: hover) and (pointer: fine) {
+    .contents-links a:hover span { transform: translate(2px, 2px); }
+  }
+}
+.content-page .content-section {
+  grid-template-columns: clamp(46px, 6.5vw, 100px) minmax(0, 1fr);
+  padding-block: clamp(26px, 4vw, 50px);
+}
+.content-page .section-index { padding-top: .4em; color: var(--accent); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.content-page .content-section h2 { margin: 0 0 14px; font-size: clamp(1.45rem, 2.55vw, 2.25rem); letter-spacing: -.02em; }
+.content-page .content-section > div > p { max-width: 49em; margin-block: 12px; font-size: 1rem; line-height: 1.85; }
+.content-page .branch-grid { margin-top: 26px; gap: 14px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.content-page .branch-grid article { padding: 19px clamp(15px, 1.5vw, 24px); border-radius: 5px; border-top: 2px solid #83bdc6; background: #f6fafa; }
+.content-page .branch-grid span { color: var(--accent); font: 600 .8125rem/1.5 var(--mono); overflow-wrap: anywhere; }
+.content-page .branch-grid h3 { margin: 15px 0 7px; font-size: clamp(1.05rem, 1.55vw, 1.25rem); overflow-wrap: anywhere; }
+.content-page .branch-grid p { margin: 0; font-size: .9375rem; line-height: 1.72; }
+.content-page .instruction-list { max-width: 49em; margin-top: 12px; }
+.content-page .instruction-list li { grid-template-columns: 36px minmax(0, 1fr); padding-block: 13px; line-height: 1.75; }
+.content-page .instruction-list li::before { color: var(--accent); font: 500 .8125rem/1.9 var(--mono); }
+.content-page .text-link { margin: 0; }
+
+.job-detail-page .job-back { color: var(--deep); font-size: .875rem; font-weight: 600; }
+.job-detail-page .job-back:hover { text-decoration: underline; text-underline-offset: .24em; }
+
+/* Only large, static titles receive the ink treatment. All body text and status values keep solid ink. */
+@supports (background-clip: text) {
+  @media (forced-colors: none) and (prefers-contrast: no-preference) {
+    :is(.content-page .page-intro, .workspace-page .workspace-header) h1 {
+      width: fit-content;
+      background-image: linear-gradient(112deg, #102f43 8%, #134353 48%, #006479);
+      background-clip: text;
+      color: transparent;
+    }
+  }
+}
+
+/* The workspace and job detail share spacing and a numeric style across data views. */
+:is(.workspace-page, .job-detail-page) { max-width: 1280px; padding-block: clamp(36px, 4.6vw, 68px) 80px; }
+.workspace-page .workspace-header > div:first-child, .job-detail-page .job-detail-header > div:first-child { min-width: 0; }
+.workspace-page .workspace-header { margin-bottom: clamp(24px, 3vw, 40px); }
+.job-detail-page .job-detail-header { margin: 22px 0 24px; }
+:is(.workspace-page, .job-detail-page) :is(.workspace-header, .job-detail-header) h1 {
+  margin: 0;
+  font-size: clamp(2.1rem, 4.45vw, 3.65rem);
+  letter-spacing: -.035em;
+}
+.workspace-page .workspace-header p { margin: 12px 0 0; font-size: 1.0625rem; }
+.job-detail-page .job-detail-header code { display: block; margin-top: 8px; font: 500 .8125rem/1.5 var(--mono); }
+.workspace-page .session-state, .job-detail-page .job-live-state { font: 600 .8125rem/1.5 var(--interior-type); }
+:is(.workspace-page, .job-detail-page) :is(.workspace-card, .detail-heading) h2 {
+  margin: 0 0 10px;
+  font-size: clamp(1.375rem, 2.15vw, 1.9rem);
+  letter-spacing: -.018em;
+}
+.workspace-page .workspace-grid { gap: clamp(14px, 1.55vw, 22px); }
+.workspace-page .workspace-card, .job-detail-page :is(.result-branch-grid article, .evaluation-summary, .evaluation-branches) {
+  min-width: 0;
+  border-radius: 8px;
+  background: #fff;
+}
+.workspace-page .workspace-card { min-height: 0; padding: clamp(19px, 2.4vw, 34px); }
+.workspace-page .upload-card {
+  border-top: 3px solid #4993a1;
+  background: linear-gradient(156deg, #edf7f8 0, white 155px);
+}
+.workspace-page .workspace-card > p, .job-detail-page .detail-heading p { margin: 8px 0 14px; font-size: .9375rem; line-height: 1.75; }
+.workspace-page :is(.storage-quota, .server-upload, .selection-summary) { border-radius: 6px; background: var(--tint); }
+.workspace-page :is(.storage-quota > div, .upload-progress div, .server-upload > div > span, .selection-summary > span, .selection-summary li, .server-upload li strong),
+.workspace-page :is(.stage-list span, .job-list > article > div:first-child strong, .job-list > article > div:first-child span, .job-status, .upload-hint, .privacy-note) {
+  font-size: .8125rem;
+}
+.workspace-page :is(.storage-quota, .server-upload, .selection-summary, .upload-progress, .job-list, .latest-job),
+.job-detail-page :is(.job-overview-grid, .result-branch-grid, .evaluation-panel, .glb-viewer-toolbar, .glb-viewer-meta) {
+  font-variant-numeric: tabular-nums;
+}
+.workspace-page .storage-quota > div { flex-wrap: wrap; gap: 4px 12px; }
+.workspace-page .route-picker { padding-block: 10px 20px; }
+.workspace-page .route-picker legend { margin-bottom: 7px; font-size: 1rem; }
+.workspace-page :is(.mode-option, .route-option) { min-height: 42px; line-height: 1.45; }
+.workspace-page .route-picker p { font-size: .875rem; line-height: 1.65; }
+.workspace-page .file-picker { margin: 20px 0; border-radius: 6px; background: #f6fafb; }
+.workspace-page .file-picker > span { font-size: 1rem; font-weight: 650; }
+.workspace-page .file-picker small { font-size: .875rem; }
+.workspace-page .stage-list { margin-top: 17px; }
+.workspace-page .stage-list li { gap: 16px; align-items: baseline; font-size: .9375rem; }
+.workspace-page .jobs-heading { margin-bottom: 16px; }
+.workspace-page .jobs-heading h2 { margin: 0; }
+.workspace-page .job-status small { font-size: inherit; }
+.workspace-page .workspace-card > :is(.privacy-note, .upload-hint) { font-size: .8125rem; }
+.workspace-page .verification-banner { border-radius: 8px; }
+.workspace-page .verification-banner h2 { font-size: 1.25rem; }
+.workspace-page .verification-banner p:last-child { font-size: .9375rem; }
+.job-detail-page .task-route-summary { gap: 7px 12px; }
+.job-detail-page .job-overview-grid { border-radius: 8px; }
+.job-detail-page .job-overview-grid article { min-width: 0; min-height: 132px; padding: clamp(14px, 1.5vw, 22px); gap: 7px; }
+.job-detail-page .job-overview-grid :is(span, small), .job-detail-page :is(.evaluation-branches, .evaluation-summary) small { font-size: .8125rem; line-height: 1.6; overflow-wrap: anywhere; }
+.job-detail-page .job-overview-grid strong { font-size: clamp(1.05rem, 1.65vw, 1.45rem); line-height: 1.4; }
+.job-detail-page .job-overview-grid .overview-progress {
+  background: linear-gradient(135deg, #e7f4f4, #f8fbfb);
+}
+.job-detail-page .overview-progress strong { font-size: clamp(1.65rem, 2.7vw, 2.45rem); letter-spacing: -.04em; line-height: 1.08; color: var(--deep); }
+.job-detail-page .overview-progress progress { height: 8px; margin-top: auto; }
+.job-detail-page .job-action-panel { border-radius: 8px; }
+.job-detail-page .detail-section { margin-top: clamp(30px, 4vw, 54px); padding-top: clamp(20px, 2.5vw, 34px); }
+.job-detail-page .result-branch-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr)); margin-top: 20px; }
+.job-detail-page .result-branch-grid article { padding: clamp(15px, 1.5vw, 22px); }
+.job-detail-page .result-branch-grid article > div { align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.job-detail-page .result-branch-grid article > div span { font: 650 .9375rem/1.5 var(--mono); }
+.job-detail-page .result-branch-grid dl { margin-top: 15px; }
+.job-detail-page .result-branch-grid dl div { gap: 10px; font-size: .875rem; }
+.job-detail-page .result-branch-grid dd { text-align: end; overflow-wrap: anywhere; }
+.job-detail-page .artifact-download-list small, .job-detail-page .glb-viewer-meta { font-size: .8125rem; }
+.job-detail-page .artifact-download-list li > span { min-width: 0; overflow-wrap: anywhere; }
+.job-detail-page .artifact-download-button, .job-detail-page .glb-branch-tabs button, .job-detail-page .glb-reset-button { min-height: 36px; font-size: .8125rem; }
+.job-detail-page .glb-orientation-toolbar :is(strong, small), .job-detail-page .glb-viewer-meta small { font-size: .8125rem; }
+.job-detail-page :is(.evaluation-panel, .glb-viewer-shell) { margin-top: 20px; }
+.job-detail-page .evaluation-summary { background: var(--tint); }
+.job-detail-page .evaluation-summary > strong { margin: 12px 0; font-size: clamp(1.7rem, 2.8vw, 2.4rem); line-height: 1.25; }
+.job-detail-page :is(.evaluation-summary, .evaluation-branches) p { margin-block: 8px; font-size: .9375rem; line-height: 1.75; }
+.job-detail-page .evaluation-branches article > div { flex-wrap: wrap; }
+.job-detail-page .evaluation-branches article > div span { font-size: .8125rem; }
+.job-detail-page :is(.simulation-banner, .limitations) { border-radius: 6px; font-size: .875rem; }
+.job-detail-page .limitations li + li { margin-top: 4px; }
+
+.narrow-page { min-height: auto; padding-block: clamp(32px, 6svh, 72px); }
+.narrow-page .not-found h1 { font-size: clamp(2rem, 5vw, 4rem); letter-spacing: -.035em; }
+.narrow-page .not-found > p:not(.eyebrow), .narrow-page .status-card p { font-size: 1rem; line-height: 1.75; }
+.narrow-page .status-card { align-items: flex-start; border-radius: 8px; padding: clamp(20px, 3vw, 34px); }
+.narrow-page .status-card h1 { font-size: clamp(1.3rem, 2.5vw, 1.75rem); }
+
+@media (max-width: 1000px) {
+  .content-page .branch-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .job-detail-page .glb-orientation-toolbar { grid-template-columns: 1fr; }
+}
+@media screen and (min-width: 761px) {
+  .page.workspace-page { padding-block: clamp(24px, 4svh, 56px); }
+  :is(.page.about-page, .page.job-detail-page) { padding-block-start: 0; }
+  .page-first-view {
+    min-block-size: calc(100svh - var(--shell-top-height, 76px));
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-block: clamp(24px, 4svh, 56px);
+  }
+  .page-first-view > * { flex: none; }
+  .about-page .page-first-view > .about-start { padding-block-end: 0; }
+  .page-first-view > .job-back { align-self: flex-start; }
+}
+@media (max-width: 760px) {
+  .content-page .page-intro { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: clamp(17px, 3.4vw, 25px); }
+  .contents-links { padding-inline-start: 0; border-inline-start: 0; }
+  .content-page .intro-copy > p:last-child { margin-top: 12px; }
+}
+@media (forced-colors: active) {
+  .content-page .page-intro, .workspace-page .upload-card, .job-detail-page .overview-progress {
+    background: Canvas;
+  }
+  .contents-links a { color: LinkText; text-decoration: underline; }
+}
+@media (max-width: 640px) {
+  .content-page .content-section { grid-template-columns: minmax(0,1fr); gap: 6px; }
+  .content-page .section-index { padding: 0; }
+  .content-page .branch-grid { gap: 10px; }
+  .workspace-page .workspace-header, .job-detail-page .job-detail-header { gap: 12px; }
+  .job-detail-page .job-overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .job-detail-page .job-overview-grid article { min-height: 112px; }
+  .job-detail-page :is(.glb-branch-tabs button, .glb-reset-button, .artifact-download-button),
+  .workspace-page :is(.mode-option, .route-option, .jobs-heading button) { min-height: 44px; }
+  .workspace-page .job-status { display: flex; flex-wrap: wrap; }
+}
+@media (max-width: 440px) {
+  .content-page .branch-grid { grid-template-columns: minmax(0, 1fr); }
+  .content-page .branch-grid h3 { margin-top: 5px; }
+}

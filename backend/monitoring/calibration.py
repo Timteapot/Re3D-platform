@@ -8,13 +8,13 @@ from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_HALF_UP
 from pathlib import Path
 from typing import Any
 
+from backend.branches import BRANCHES
 from backend.re3d_adapter.contracts import load_json_contract, validate_contract
 from backend.re3d_adapter.errors import AdapterError
 
 
 MEBIBYTE = 1024 * 1024
 DEFAULT_ROUNDING_BYTES = 256 * MEBIBYTE
-EXPECTED_BRANCHES = ("A-v4", "B-v2", "C")
 FINAL_TIERS = (
     ("input", "input_bytes"),
     ("runtime", "runtime_bytes"),
@@ -120,27 +120,19 @@ class StorageCapacityReporter:
         final_output_bytes = sum(
             summary["final"]["output_bytes"] for summary in summaries
         )
+        # Compute each percentile over observations of that branch. A skipped
+        # branch should not introduce a zero-byte observation into its distribution.
+        branch_sizes: dict[str, list[int]] = {branch: [] for branch in BRANCHES}
+        for summary in summaries:
+            for row in summary["final"]["branches"]:
+                branch_sizes[row["name"]].append(row["used_bytes"])
         branches = [
             {
                 "name": branch,
-                **(
-                    _statistics(
-                        [
-                            _branch_bytes(summary["final"]["branches"], branch)
-                            for summary in summaries
-                        ]
-                    )
-                    or {}
-                ),
-                "aggregate_output_share_percent": _share_percent(
-                    sum(
-                        _branch_bytes(summary["final"]["branches"], branch)
-                        for summary in summaries
-                    ),
-                    final_output_bytes,
-                ),
+                **(_statistics(sizes) or {}),
+                "aggregate_output_share_percent": _share_percent(sum(sizes), final_output_bytes),
             }
-            for branch in EXPECTED_BRANCHES
+            for branch, sizes in branch_sizes.items() if sizes
         ]
 
         report = {
@@ -247,10 +239,10 @@ def _is_semantically_valid(summary: dict[str, Any], *, expected_job_id: str) -> 
     }
     if (
         category_total != final["total_bytes"]
-        or len(final["branches"]) != len(EXPECTED_BRANCHES)
-        or len(summary["peaks"]["branches"]) != len(EXPECTED_BRANCHES)
-        or set(final_branches) != set(EXPECTED_BRANCHES)
-        or set(peak_branches) != set(EXPECTED_BRANCHES)
+        or len(final["branches"]) != len(final_branches)
+        or len(summary["peaks"]["branches"]) != len(peak_branches)
+        or not final_branches or not set(final_branches).issubset(BRANCHES)
+        or set(peak_branches) != set(final_branches)
         or sum(final_branches.values()) > final["output_bytes"]
         or summary["peaks"]["total_bytes"] < final["total_bytes"]
         or summary["peaks"]["total_bytes"] < summary["peaks"]["runtime_bytes"]
@@ -262,7 +254,7 @@ def _is_semantically_valid(summary: dict[str, Any], *, expected_job_id: str) -> 
     return all(
         peak_branches[branch] >= final_branches[branch]
         and summary["peaks"]["total_bytes"] >= peak_branches[branch]
-        for branch in EXPECTED_BRANCHES
+        for branch in final_branches
     )
 
 
@@ -282,10 +274,6 @@ def _nearest_rank(ordered: list[int], percentile: Decimal) -> int:
         (Decimal(len(ordered)) * percentile).to_integral_value(rounding=ROUND_CEILING)
     )
     return ordered[max(rank, 1) - 1]
-
-
-def _branch_bytes(branches: list[dict[str, Any]], name: str) -> int:
-    return next(item["used_bytes"] for item in branches if item["name"] == name)
 
 
 def _share_percent(part: int, total: int) -> float:

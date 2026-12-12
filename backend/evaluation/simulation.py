@@ -4,7 +4,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from backend.re3d_adapter.contracts import load_json_contract, validate_contract
+from backend.branches import BRANCH_IDS
+from backend.re3d_adapter.contracts import (
+    load_json_contract,
+    pipeline_identity_matches,
+    validate_contract,
+)
 from backend.re3d_adapter.errors import IntegrityError
 from backend.re3d_adapter.events import utc_now
 from backend.re3d_adapter.io import atomic_write_json, sha256_file
@@ -30,6 +35,13 @@ class SimulationEvaluator:
             raise IntegrityError("pipeline result does not belong to its task directory")
         if result["execution_mode"] != "simulated":
             raise IntegrityError("simulation evaluator only accepts simulated results")
+        request = load_json_contract(self.layout.request_path, "pipeline-request")
+        if (
+            result["request_id"] != request["request_id"]
+            or not pipeline_identity_matches(request, result)
+            or set(result["branches"]) != set(request["branches"])
+        ):
+            raise IntegrityError("simulation result differs from requested identity or branch set")
         self._validate_artifacts(result)
 
         source_sha256 = sha256_file(self.layout.result_path)
@@ -37,6 +49,7 @@ class SimulationEvaluator:
             report = load_json_contract(self.layout.evaluation_path, "evaluation")
             if (
                 report["job_id"] != self.layout.job_id
+                or set(report["branches"]) != set(result["branches"])
                 or report["source_result_sha256"] != source_sha256
             ):
                 raise IntegrityError(
@@ -153,7 +166,7 @@ class SimulationEvaluator:
         branch: str,
         branch_result: dict[str, Any],
     ) -> dict[str, Any]:
-        identifier = {"A-v4": "a", "B-v2": "b", "C": "c"}[branch]
+        identifier = BRANCH_IDS[branch]
         artifact = branch_result["artifacts"][0]
         return {
             "status": "not_available",

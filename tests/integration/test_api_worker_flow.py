@@ -28,11 +28,15 @@ from backend.db.models import (
 from backend.db.queue import JobQueue
 from backend.jobs import TaskSubmissionPolicy, TaskSubmissionSettings
 from backend.jobs.development import DevelopmentJobService
+from backend.re3d_adapter.contracts import load_json_contract, validate_contract
+from backend.re3d_adapter.io import atomic_write_json
+from backend.re3d_adapter.paths import TaskLayout
 from backend.uploads import (
     StorageQuotaExceededError,
     UploadService,
     UploadSettings,
 )
+from backend.worker.queued import QueuedSimulationWorker
 
 
 TEST_SECRET = "api-flow-test-secret-" + "x" * 64
@@ -317,6 +321,7 @@ class ApiWorkerFlowTests(unittest.TestCase):
         detail = detail_response.json()
         self.assertEqual(detail["job"]["status"], "succeeded")
         self.assertEqual(detail["detail_state"], "available")
+        self.assertEqual(detail["input"]["task_mode"], "standard")
         self.assertEqual(detail["input"]["image_count"], 3)
         self.assertEqual(
             [branch["name"] for branch in detail["result"]["branches"]],
@@ -422,6 +427,40 @@ class ApiWorkerFlowTests(unittest.TestCase):
             headers=self.auth_headers(self.access_token),
         )
         self.assertEqual(corrupted.status_code, 409)
+
+    def test_historical_detail_and_download_reject_mixed_pipeline_identities(self) -> None:
+        with patch.dict(
+            self.services.development_jobs.baseline,
+            tag="re3d-pipeline-v1.1.3",
+            commit="e517a161b4c0895f8be4258fb339272e4f99e1d6",
+        ):
+            job_id = self.create_job("integration-history-001")["job_id"]
+        worker = QueuedSimulationWorker(
+            self.queue, data_root=self.data_root, worker_id="history-worker"
+        )
+        self.assertEqual(worker.run_once().status, "succeeded")
+        headers = self.auth_headers(self.access_token)
+        detail_url = f"/api/v1/jobs/{job_id}/detail"
+        artifact_url = f"/api/v1/jobs/{job_id}/artifacts/A-v4/glb"
+        detail = self.client.get(detail_url, headers=headers).json()
+        self.assertEqual(detail["detail_state"], "available")
+        self.assertEqual(detail["input"]["task_mode"], "standard")
+        self.assertEqual(self.client.get(artifact_url, headers=headers).status_code, 200)
+
+        # Keep the result and its evaluation hash intact. Both files remain
+        # schema-valid, but the request now names a different release.
+        layout = TaskLayout.from_data_root(self.data_root, job_id)
+        request = load_json_contract(layout.request_path, "pipeline-request")
+        active = self.services.development_jobs.baseline
+        request["pipeline"].update(tag=active["tag"], commit=active["commit"])
+        validate_contract("pipeline-request", request)
+        atomic_write_json(layout.request_path, request)
+        invalid = self.client.get(detail_url, headers=headers).json()
+        self.assertEqual(invalid["detail_state"], "invalid")
+        self.assertEqual(invalid["warning_code"], "TASK_CONTRACT_INVALID")
+        self.assertIsNone(invalid["result"])
+        self.assertIsNone(invalid["evaluation"])
+        self.assertEqual(self.client.get(artifact_url, headers=headers).status_code, 409)
 
     def test_user_scope_cancel_and_production_route_guard(self) -> None:
         created = self.create_job("integration-cancel-001")
@@ -603,6 +642,10 @@ class ApiWorkerFlowTests(unittest.TestCase):
             )
             self.assertEqual(submitted.status_code, 202, submitted.text)
             self.assertEqual(submitted.json()["execution_mode"], "real")
+            detail = production.get(f"/api/v1/jobs/{upload_id}/detail", headers=headers)
+            self.assertEqual(detail.status_code, 200, detail.text)
+            self.assertEqual(detail.json()["input"]["task_mode"], "standard")
+            self.assertEqual(detail.json()["input"]["branches"], ["A-v4", "B-v2", "C"])
         finally:
             production.close()
 
@@ -935,6 +978,7 @@ class ApiWorkerFlowTests(unittest.TestCase):
 
         submitted = self.client.post(
             f"/api/v1/uploads/{upload_id}/submit",
+            json={"task_mode": "selection", "branches": ["DA3-Large-1.1", "C"]},
             headers=self.auth_headers(self.access_token),
         )
         self.assertEqual(submitted.status_code, 202)
@@ -944,6 +988,7 @@ class ApiWorkerFlowTests(unittest.TestCase):
 
         resubmitted = self.client.post(
             f"/api/v1/uploads/{upload_id}/submit",
+            json={"task_mode": "selection", "branches": ["DA3-Large-1.1", "C"]},
             headers=self.auth_headers(self.access_token),
         )
         self.assertEqual(resubmitted.status_code, 202)
@@ -1000,6 +1045,19 @@ class ApiWorkerFlowTests(unittest.TestCase):
             )
         self.assertEqual(exit_code, 0)
         self.assertEqual(json.loads(stdout.getvalue())["status"], "succeeded")
+        detail = self.client.get(f"/api/v1/jobs/{upload_id}/detail", headers=self.auth_headers(self.access_token))
+        self.assertEqual(detail.status_code, 200)
+        report = detail.json()
+        self.assertEqual(report["input"]["task_mode"], "selection")
+        self.assertEqual(report["input"]["branches"], ["C", "DA3-Large-1.1"])
+        for section in ("result", "evaluation"):
+            self.assertEqual({item["name"] for item in report[section]["branches"]}, {"C", "DA3-Large-1.1"})
+        self.assertIsNone(report["evaluation"]["score"])
+        da3 = next(item for item in report["result"]["branches"] if item["name"] == "DA3-Large-1.1")
+        glb = next(artifact for artifact in da3["artifacts"] if artifact["kind"] == "glb")
+        asset = self.client.get(glb["download_url"], headers=self.auth_headers(self.access_token))
+        self.assertEqual(asset.status_code, 200)
+        self.assertTrue(asset.content.startswith(b"glTF"))
 
     def test_invalid_or_incomplete_upload_is_not_queued(self) -> None:
         created = self.client.post(

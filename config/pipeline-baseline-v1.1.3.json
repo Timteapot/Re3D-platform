@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.0",
+  "name": "re3d-pipeline-v1.1.3",
+  "repository": "git@github.com:Timteapot/Re3D.git",
+  "tag": "re3d-pipeline-v1.1.3",
+  "commit": "e517a161b4c0895f8be4258fb339272e4f99e1d6",
+  "supersedes": {
+    "tag": "re3d-pipeline-v1.1.2",
+    "commit": "5acd79496fb3614133019b4ab590823696d8e958"
+  },
+  "pipeline_config": {
+    "path": "configs/pipeline.json",
+    "sha256": "9f8cbc83cb67b8313f624913686fbdc453e7572a18603d015bc198a9a92b8883"
+  },
+  "model_checksum_manifest": {
+    "path": "models/checksums.json",
+    "sha256": "3a046f35752ce22300fbdaec3386ddb9f9b0c0decf7e1f2d1d10994f488ec78e"
+  },
+  "default_branches": ["A-v4", "B-v2", "C"],
+  "development_platform": "windows",
+  "capabilities": {
+    "isolated_run_directories": true,
+    "t4_compatible_mapanything_batch_size": 4,
+    "offline_dinov2_torch_hub": true
+  },
+  "verification": {
+    "verified_at": "2026-10-12",
+    "doctor": "pass",
+    "unit_tests": {
+      "passed": 30,
+      "failed": 0
+    }
+  }
+}

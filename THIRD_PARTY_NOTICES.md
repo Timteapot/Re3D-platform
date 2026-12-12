@@ -4,6 +4,17 @@ Re3D Platform 是仅用于学习、研究和实践真实项目流程的非商业
 
 本文记录平台仓库当前锁定的直接 Python 和 JavaScript 依赖。Re3D 算法、模型权重、COLMAP、OpenMVS 等资源不在本仓库分发，其详细身份和更严格的非商业边界见 [Re3D 第三方声明](https://github.com/Timteapot/Re3D/blob/main/THIRD_PARTY_NOTICES.md)。
 
+## 首页展示资源
+
+| 资源 | 作者及授权 | 随页面提供的文件 |
+|---|---|---|
+| *Littlest Tokyo* 模型和由其渲染的封面 | Glen Fox（glenatron），CC BY 4.0。[Three.js 演示](https://threejs.org/examples/webgl_animation_keyframes.html) | [模型来源、改动及授权](apps/web/public/visuals/littlest-tokyo-credits.txt) |
+| *Palace187* 展示模型、封面、缩略图及灰模与贴图对照 | Mikel007 的 [Chinese palace](https://www.blendswap.com/blend/14878)，CC BY-NC-SA（来源记录未注明版本）。Re3D 使用 [NSVF Synthetic Palace](https://github.com/facebookresearch/NSVF#dataset) 的 187 张合成视图重建，沿用非商业和相同方式共享条件。 | [来源、署名和展示版改动](apps/web/public/visuals/palace187-home-credits.txt) |
+| *DTU scan9* 旧版展示资源 | 照片来自 DTU 2014 MVS 数据集，Re3D 使用 C 路线重建。DTU 的 SampleSet 说明要求引用 Jensen 等人的 CVPR 2014 论文。[数据集](https://roboimagedata.compute.dtu.dk/?page_id=36) | [模型来源和论文引用](apps/web/public/visuals/scan9-home-credits.txt) |
+| *Avocado* 模型与渲染图 | Microsoft，CC0 1.0。[Khronos 样本](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Avocado) | [模型来源与作者](apps/web/public/visuals/avocado-credits.txt) |
+| *Antique Camera* 展示模型与渲染图 | Maximillan Kamps / UX3D，模型采用 CC0 1.0，三脚架保留 UX3D 原有标识。[Khronos 样本](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/AntiqueCamera) | [模型来源与展示版改动](apps/web/public/visuals/antique-camera-credits.txt) |
+| Archivo 可变字体，拉丁字符集 | The Archivo Project Authors，SIL OFL 1.1。[字体项目](https://github.com/Omnibus-Type/Archivo) | [字体许可证](apps/web/public/third-party/archivo-OFL.txt) |
+
 ## 直接 Python 依赖
 
 | 依赖 | 固定版本 | 用途 | 许可证 | 上游 |

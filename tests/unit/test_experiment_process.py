@@ -126,7 +126,10 @@ class ContainedProcessTests(unittest.TestCase):
         self.tree_script.write_text(_TREE_SCRIPT, encoding="utf-8")
 
     def command(self, mode):
-        return [sys.executable, str(self.tree_script), str(self.base), "parent", mode]
+        # This stdlib-only fixture needs exactly three processes. A Windows
+        # venv launcher would add another process before every Python child.
+        python = getattr(sys, "_base_executable", sys.executable) if os.name == "nt" else sys.executable
+        return [python, str(self.tree_script), str(self.base), "parent", mode]
 
     def ready(self):
         complete = all((self.base / (role + ".pid")).exists()

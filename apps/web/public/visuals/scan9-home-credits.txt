@@ -1,0 +1,20 @@
+DTU scan9
+
+Source photographs
+DTU Robot Image Data Sets, MVS Data Set (2014), scan 9.
+https://roboimagedata.compute.dtu.dk/?page_id=36
+
+Dataset citation
+The official SampleSet ReadMe describes the data as citeware and requests
+the following citation when using it.
+
+Rasmus Jensen, Anders Dahl, George Vogiatzis, Engin Tola, and Henrik Aanæs.
+Large Scale Multi-view Stereopsis Evaluation. CVPR, 2014.
+https://www.cv-foundation.org/openaccess/content_cvpr_2014/html/Jensen_Large_Scale_Multi-view_2014_CVPR_paper.html
+
+Reconstruction and presentation
+Re3D reconstructed and textured the model from 49 photographs. The source
+result uses route C and local seam leveling, identified in Re3D as C-49-local.
+The homepage presents a display derivative of that result. Its 77,999
+triangles share a single embedded 3072 × 1261 color atlas. The WebP poster
+shows the same reconstruction from the front.

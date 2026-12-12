@@ -54,13 +54,40 @@ class ContractSchemaTests(unittest.TestCase):
             load_json(EXAMPLE_ROOT / "pipeline-request.json")
         )
 
-    def test_pipeline_request_rejects_branch_or_path_override(self) -> None:
+    def test_pipeline_contracts_require_paired_baseline_identities(self) -> None:
+        for name in ("pipeline-request", "pipeline-result"):
+            with self.subTest(schema=name):
+                contract = validator(name)
+                document = load_json(EXAMPLE_ROOT / f"{name}.json")
+                current = document["pipeline"]
+                self.assertEqual(current["tag"], "re3d-pipeline-v1.2.0")
+                contract.validate(document)
+
+                legacy = {
+                    **current,
+                    "tag": "re3d-pipeline-v1.1.3",
+                    "commit": "e517a161b4c0895f8be4258fb339272e4f99e1d6",
+                }
+                historical_document = {**document, "pipeline": legacy}
+                historical_document.pop("task_mode", None)
+                contract.validate(historical_document)
+
+                for identity in (
+                    {**current, "commit": legacy["commit"]},
+                    {**legacy, "commit": current["commit"]},
+                    {**current, "config_sha256": "f" * 64},
+                    {**legacy, "config_sha256": "f" * 64},
+                    {**current, "tag": "re3d-pipeline-v9.9.9", "commit": "e" * 40},
+                ):
+                    assert_invalid(self, contract, {**document, "pipeline": identity})
+
+    def test_pipeline_request_validates_branch_selection_and_input_path(self) -> None:
         request = load_json(EXAMPLE_ROOT / "pipeline-request.json")
         request_validator = validator("pipeline-request")
 
-        missing_branch = copy.deepcopy(request)
-        missing_branch["branches"] = ["A-v4", "B-v2"]
-        assert_invalid(self, request_validator, missing_branch)
+        for branches in ([], ["C", "C"], ["unavailable"]):
+            assert_invalid(self, request_validator, {**request, "branches": branches})
+        request_validator.validate({**request, "task_mode": "selection", "branches": ["DA3-Large-1.1"]})
 
         absolute_path = copy.deepcopy(request)
         absolute_path["input"]["images_path"] = "D:/private/images"
@@ -166,6 +193,9 @@ class ContractSchemaTests(unittest.TestCase):
         self.assertTrue(all(event["job_id"] == request["job_id"] for event in events))
         self.assertEqual(result["job_id"], request["job_id"])
         self.assertEqual(result["request_id"], request["request_id"])
+        self.assertEqual(result["pipeline"], {
+            key: request["pipeline"][key] for key in ("tag", "commit", "config_sha256")
+        })
         self.assertEqual(evaluation["job_id"], request["job_id"])
 
 

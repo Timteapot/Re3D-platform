@@ -9,7 +9,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping
 
-from .contracts import load_json_contract, validate_contract
+from backend.branches import BRANCH_IDS
+
+from .contracts import load_json_contract, pipeline_identity_matches, validate_contract
 from .errors import (
     AdapterError,
     ContractValidationError,
@@ -24,7 +26,7 @@ from .process import run_managed_process
 
 
 STEP_PATTERN = re.compile(
-    r"^\[(run|skip)\]\s+([^:\r\n]+)(?::.*)?$",
+    r"^\[(run|skip|verified-skip)\]\s+([^:\r\n]+)(?::.*)?$",
     re.MULTILINE,
 )
 
@@ -45,6 +47,9 @@ SAFE_RE3D_ENVIRONMENT_NAMES = frozenset(
         "PYTHONIOENCODING",
         "PYTHONUTF8",
         "RE3D_MAP_PYTHON",
+        "RE3D_DA3_CODE_ROOT",
+        "RE3D_DA3_RUNTIME_ROOT",
+        "RE3D_DA3_PYTHON",
         "RE3D_MVS_PYTHON",
         "RE3D_TEXTUREMESH_EXE",
         "SYSTEMDRIVE",
@@ -82,7 +87,49 @@ class RealPipelineOutcome:
     reused: bool
 
 
+DA3_LABEL = "DA3-Large-1.1"
+LOCAL_PIPELINE_TAG = "re3d-pipeline-v1.2.0"
+
+
+def _driver_script(request: dict[str, Any]) -> str:
+    if DA3_LABEL in request["branches"]:
+        return "shared_da3_driver.py"
+    if request["pipeline"]["tag"] == LOCAL_PIPELINE_TAG:
+        return "scripts/run_local_pipeline.py"
+    return "scripts/run_pipeline.py"
+
+
+def _command(layout: TaskLayout, root: Path, python: Path, request: dict[str, Any]) -> list[str]:
+    labels = request["branches"]
+    if not labels or len(set(labels)) != len(labels) or not set(labels).issubset(BRANCH_IDS):
+        raise IntegrityError("invalid requested Re3D branches")
+    driver = _driver_script(request)
+    script = root / driver
+    config_args = ["--config", str(root / "configs/pipeline.json")]
+    if DA3_LABEL in labels:
+        script = Path(__file__).with_name(driver)
+        if request["pipeline"]["tag"] == LOCAL_PIPELINE_TAG:
+            config_args.append("--local-pipeline")
+    elif request["pipeline"]["tag"] == LOCAL_PIPELINE_TAG:
+        # run_local_pipeline reads the verified configs/pipeline.json directly.
+        config_args = []
+    return [
+        str(python), str(script), "--scene", request["job_id"],
+        "--images", str(layout.resolve(request["input"]["images_path"])),
+        "--branches", ",".join(BRANCH_IDS[label] for label in labels),
+        *config_args,
+        "--paths", str(root / "configs/paths.local.json"),
+        "--work-dir", str(layout.resolve(request["storage"]["work_path"])),
+        "--output-dir", str(layout.resolve(request["storage"]["output_path"])),
+        "--log-dir", str(layout.resolve(request["storage"]["logs_path"])),
+    ]
+
+
 def map_re3d_step(name: str) -> tuple[str, str]:
+    if name.startswith("preflight-"):
+        for label in BRANCH_IDS:
+            if name == f"preflight-{label}-normalize":
+                return "preparing", label
     number = name.split("-", 1)[0]
     if number == "00":
         return "preparing", "shared"
@@ -118,20 +165,26 @@ def map_re3d_step(name: str) -> tuple[str, str]:
         return "b_meshing", "B-v2"
     if number == "36":
         return "b_texturing", "B-v2"
+    if number in {"40", "41", "42", "43", "43a", "43b", "44", "44a", "45", "46"}:
+        phase = {"40": "inference", "41": "calibration", "42": "cross_view",
+                 "45": "meshing", "46": "texturing"}.get(number, "fusion")
+        return f"da3_{phase}", DA3_LABEL
     if number == "90":
         return "output_validation", "shared"
     raise IntegrityError(f"unmapped Re3D step: {name}")
 
 
-def parse_dry_run_steps(stdout: str) -> list[dict[str, Any]]:
+def parse_dry_run_steps(stdout: str, branches=("A-v4", "B-v2", "C")) -> list[dict[str, Any]]:
     steps: list[dict[str, Any]] = []
     for sequence, match in enumerate(STEP_PATTERN.finditer(stdout), start=1):
         action, name = match.groups()
         stage, branch = map_re3d_step(name)
+        if stage == "c_geometry" and "C" not in branches:
+            branch = "shared"
         steps.append(
             {
                 "sequence": sequence,
-                "action": action,
+                "action": "skip" if action == "verified-skip" else action,
                 "re3d_step": name,
                 "platform_stage": stage,
                 "branch": branch,
@@ -139,9 +192,9 @@ def parse_dry_run_steps(stdout: str) -> list[dict[str, Any]]:
         )
     if not steps:
         raise IntegrityError("Re3D dry-run did not emit any recognized steps")
-    observed_branches = {step["branch"] for step in steps}
-    if not {"A-v4", "B-v2", "C"}.issubset(observed_branches):
-        raise IntegrityError("Re3D dry-run did not include all three branches")
+    observed_branches = {step["branch"] for step in steps} - {"shared"}
+    if observed_branches != set(branches):
+        raise IntegrityError("Re3D dry-run branches differ from request")
     return steps
 
 
@@ -152,7 +205,7 @@ def parse_re3d_step_line(line: str) -> dict[str, str] | None:
     action, name = match.groups()
     stage, branch = map_re3d_step(name)
     return {
-        "action": action,
+        "action": "skip" if action == "verified-skip" else action,
         "re3d_step": name,
         "platform_stage": stage,
         "branch": branch,
@@ -183,6 +236,8 @@ def verify_re3d_installation(re3d_root: Path, pipeline: dict[str, Any]) -> None:
         re3d_root / "configs" / "pipeline.json",
         re3d_root / "configs" / "paths.local.json",
     )
+    if pipeline["tag"] == LOCAL_PIPELINE_TAG:
+        required += (re3d_root / "scripts" / "run_local_pipeline.py",)
     if not all(path.is_file() for path in required):
         raise IntegrityError("Re3D installation is missing required runtime files")
     if sha256_file(required[1]) != pipeline["config_sha256"]:
@@ -243,27 +298,7 @@ class RealDryRunRunner:
         return self.layout.resolve("runtime/logs/re3d-dry-run.log")
 
     def build_command(self, request: dict[str, Any]) -> list[str]:
-        return [
-            str(self.driver_python),
-            str(self.re3d_root / "scripts" / "run_pipeline.py"),
-            "--scene",
-            request["job_id"],
-            "--images",
-            str(self.layout.resolve(request["input"]["images_path"])),
-            "--branches",
-            "all",
-            "--config",
-            str(self.re3d_root / "configs" / "pipeline.json"),
-            "--paths",
-            str(self.re3d_root / "configs" / "paths.local.json"),
-            "--work-dir",
-            str(self.layout.resolve(request["storage"]["work_path"])),
-            "--output-dir",
-            str(self.layout.resolve(request["storage"]["output_path"])),
-            "--log-dir",
-            str(self.layout.resolve(request["storage"]["logs_path"])),
-            "--dry-run",
-        ]
+        return _command(self.layout, self.re3d_root, self.driver_python, request) + ["--dry-run"]
 
     def run(self, *, timeout_seconds: int = 120) -> RealDryRunOutcome:
         self.layout.ensure_worker_directories()
@@ -301,7 +336,7 @@ class RealDryRunRunner:
             raise AdapterError(
                 f"Re3D dry-run failed with exit code {completed.returncode}"
             )
-        steps = parse_dry_run_steps(completed.stdout)
+        steps = parse_dry_run_steps(completed.stdout, request["branches"])
         report = {
             "schema_version": "1.0",
             "operation": "real_pipeline_dry_run",
@@ -311,7 +346,7 @@ class RealDryRunRunner:
             "request_id": request["request_id"],
             "pipeline": request["pipeline"],
             "command_contract": {
-                "script": "scripts/run_pipeline.py",
+                "script": _driver_script(request),
                 "branches": request["branches"],
                 "work_path": request["storage"]["work_path"],
                 "output_path": request["storage"]["output_path"],
@@ -348,26 +383,7 @@ class RealPipelineRunner:
         return self.layout.resolve("runtime/logs/re3d-run.log")
 
     def build_command(self, request: dict[str, Any]) -> list[str]:
-        return [
-            str(self.driver_python),
-            str(self.re3d_root / "scripts" / "run_pipeline.py"),
-            "--scene",
-            request["job_id"],
-            "--images",
-            str(self.layout.resolve(request["input"]["images_path"])),
-            "--branches",
-            "all",
-            "--config",
-            str(self.re3d_root / "configs" / "pipeline.json"),
-            "--paths",
-            str(self.re3d_root / "configs" / "paths.local.json"),
-            "--work-dir",
-            str(self.layout.resolve(request["storage"]["work_path"])),
-            "--output-dir",
-            str(self.layout.resolve(request["storage"]["output_path"])),
-            "--log-dir",
-            str(self.layout.resolve(request["storage"]["logs_path"])),
-        ]
+        return _command(self.layout, self.re3d_root, self.driver_python, request)
 
     def run(
         self,
@@ -410,7 +426,7 @@ class RealPipelineRunner:
             timeout_seconds=effective_timeout,
             cancel_requested=cancel_requested,
             health_check=health_check,
-            on_line=lambda line: self._handle_line(line, on_step),
+            on_line=lambda line: self._handle_line(line, on_step, request["branches"]),
             poll_seconds=poll_seconds,
             env=build_re3d_environment(),
         )
@@ -440,9 +456,14 @@ class RealPipelineRunner:
     def _handle_line(
         line: str,
         on_step: Callable[[dict[str, str]], None],
+        branches: list[str],
     ) -> None:
         step = parse_re3d_step_line(line)
-        if step is not None:
+        # The same receipt will be reported again at the actual normalize
+        # stage. Keep preflight in the log without advancing the queue twice.
+        if step is not None and not step["re3d_step"].startswith("preflight-"):
+            if step["platform_stage"] == "c_geometry" and "C" not in branches:
+                step["branch"] = "shared"
             on_step(step)
 
     def _validate_request(self, request: dict[str, Any]) -> None:
@@ -452,8 +473,6 @@ class RealPipelineRunner:
             raise ContractValidationError(
                 "real pipeline only accepts execution_mode=real"
             )
-        if request["branches"] != ["A-v4", "B-v2", "C"]:
-            raise IntegrityError("real pipeline requires the fixed three branches")
 
     def _validate_existing_result(
         self,
@@ -469,12 +488,8 @@ class RealPipelineRunner:
             or result["attempt"] != request["attempt"]
             or result["execution_mode"] != "real"
             or result["status"] != "succeeded"
-            or result["pipeline"]
-            != {
-                "tag": request["pipeline"]["tag"],
-                "commit": request["pipeline"]["commit"],
-                "config_sha256": request["pipeline"]["config_sha256"],
-            }
+            or set(result["branches"]) != set(request["branches"])
+            or not pipeline_identity_matches(request, result)
             or result["input_summary"]["image_count"]
             != request["input"]["image_count"]
             or result["input_summary"]["manifest_sha256"]
@@ -496,7 +511,7 @@ class RealPipelineRunner:
             health_check()
             _required_positive_int(branch_result["metrics"], "vertices")
             _required_positive_int(branch_result["metrics"], "faces")
-            if branch in {"A-v4", "B-v2"}:
+            if branch != "C":
                 _required_ratio(
                     branch_result["metrics"],
                     "retained_valid_fraction",
@@ -557,7 +572,7 @@ class RealPipelineRunner:
         health_check()
         validation_source = self.layout.resolve("output/validation.json")
         validation = _read_json_object(validation_source, "Re3D output validation")
-        _validate_output_report(validation)
+        _validate_output_report(validation, request["branches"])
         atomic_write_json(self.layout.output_validation_path, validation)
         health_check()
 
@@ -589,6 +604,7 @@ class RealPipelineRunner:
             consistency_path = {
                 "A-v4": "runtime/work/branches/a_mapanything/depth-v4/consistency_manifest.json",
                 "B-v2": "runtime/work/branches/b_mvsanywhere/depth-v2/consistency_manifest.json",
+                DA3_LABEL: "runtime/work/branches/da3_large11/depth-crossview/consistency_manifest.json",
             }.get(branch)
             if consistency_path is not None:
                 consistency = _read_json_object(
@@ -691,11 +707,11 @@ def _read_json_object(path: Path, label: str) -> dict[str, Any]:
     return value
 
 
-def _validate_output_report(report: dict[str, Any]) -> None:
+def _validate_output_report(report: dict[str, Any], requested: list[str]) -> None:
     if report.get("all_passed") is not True:
         raise IntegrityError("Re3D output validation did not pass")
     branches = report.get("branches")
-    if not isinstance(branches, dict) or set(branches) != {"A-v4", "B-v2", "C"}:
+    if not isinstance(branches, dict) or set(branches) != set(requested):
         raise IntegrityError("Re3D output validation branches are incomplete")
     for branch, value in branches.items():
         if not isinstance(value, dict) or value.get("status") != "pass":

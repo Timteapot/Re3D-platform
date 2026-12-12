@@ -1,71 +1,87 @@
-const branches = [
-  ["A-v4", "地图与几何推理分支", "输出受控 GLB，后续接入真实深度和融合指标。"],
-  ["B-v2", "第二条独立重建分支", "保留独立产物和评估证据，不覆盖其他分支。"],
-  ["C", "第三条固定基线分支", "与 A、B 使用同一任务 UUID 和输入清单。"],
-];
+import { Link } from "react-router-dom";
+import { AlgorithmStory } from "../about/AlgorithmStory";
+import { CapturePlan } from "../about/CapturePlan";
+import { readingMotion } from "../components/usePageMotion";
+import "../about/about.css";
+import "../about/about-intro.css";
 
 export function AboutPage() {
   return (
-    <main className="page content-page">
-      <header className="page-intro">
-        <p className="eyebrow">PROJECT & TECHNOLOGY</p>
-        <h1>项目说明与使用边界</h1>
-        <p>
-          本项目用于学习和实践真实软件项目流程，不用于商业用途，也不承诺重建结果适合测量、工程决策或安全关键场景。
-        </p>
-      </header>
+    <main className="page content-page about-page" ref={readingMotion}>
+      <div className="about-reading" aria-hidden="true" />
+      <div className="page-first-view">
+        <header className="page-intro about-masthead">
+          <div className="intro-copy">
+            <h1 data-route-reveal="title">项目说明<span className="about-heading-tail">与使用边界</span></h1>
+            <p data-route-reveal="lead">
+              Re3D ——从不同角度拍摄的照片重建为带纹理的三维模型
+            </p>
+          </div>
+          <nav className="contents-links" aria-label="本页目录">
+            <a href="#how-it-works">使用简介<span aria-hidden="true">↘</span></a>
+            <a href="#core-algorithms">核心算法说明<span aria-hidden="true">↘</span></a>
+            <a href="#photo-input">输入图片建议<span aria-hidden="true">↘</span></a>
+            <a href="#third-party">第三方引用与非商业说明<span aria-hidden="true">↘</span></a>
+          </nav>
+        </header>
 
-      <section className="content-section">
-        <div className="section-index">01</div>
+        <section className="content-section about-start" id="how-it-works" tabIndex={-1}>
+          <div className="section-index">01</div>
+          <div className="about-usage">
+            <h2 data-route-reveal="detail">使用简介</h2>
+            <p>
+              在工作台上传同一场景的照片，选择重建路线并提交。完成后，可在任务详情中旋转模型、比较各路线的表面和纹理，也可以下载结果。
+            </p>
+            <Link className="text-link about-workspace-link" to="/workspace">进入重建工作台 <span aria-hidden="true">→</span></Link>
+          </div>
+        </section>
+      </div>
+
+      <AlgorithmStory />
+
+      <section className="content-section" id="photo-input" tabIndex={-1}>
+        <div className="section-index">03</div>
         <div>
-          <h2>系统如何工作</h2>
-          <p>
-            浏览器只与 FastAPI 通信。API 保存用户和任务元数据，独立 Worker 取得数据库租约后调用固定版本的 Re3D 管线。图片、运行中间文件、日志、三个分支产物和评估报告都限制在单个任务目录内。
-          </p>
-          <div className="branch-grid">
-            {branches.map(([name, title, detail]) => (
-              <article key={name}>
-                <span>{name}</span>
-                <h3>{title}</h3>
-                <p>{detail}</p>
-              </article>
-            ))}
+          <h2>输入图片建议</h2>
+          <div className="capture-layout">
+            <ol className="instruction-list">
+              <li><div><strong>让视角有变化</strong>围绕静止的主体移动，拍摄至少三张有重叠区域的照片。</div></li>
+              <li><div><strong>保持细节清晰</strong>固定曝光和焦距，避开强反光、透明表面、运动模糊和大片纯色。</div></li>
+              <li><div><strong>检查照片内容</strong>上传前确认照片中重建目标主体没有被大幅遮挡，背景没有大量杂色误导。</div></li>
+            </ol>
+            <CapturePlan />
           </div>
         </div>
       </section>
 
-      <section className="content-section">
-        <div className="section-index">02</div>
-        <div>
-          <h2>建议的图片输入</h2>
-          <ol className="instruction-list">
-            <li>围绕静止物体或场景，从不同方向拍摄至少三张有重叠区域的图片。</li>
-            <li>尽量保持曝光和焦距稳定，避免强反光、透明表面、运动模糊及大面积纯色。</li>
-            <li>上传前移除无关或敏感内容；公开部署前的数据保留期限尚未确定。</li>
-            <li>提交后通过任务状态查看排队、执行、三分支结果和评估说明。</li>
-          </ol>
-        </div>
-      </section>
-
-      <section className="content-section" id="third-party">
-        <div className="section-index">03</div>
+      <section className="content-section" id="third-party" tabIndex={-1}>
+        <div className="section-index">04</div>
         <div>
           <h2>第三方引用与非商业说明</h2>
-          <p>
-            平台保留 Re3D 及其依赖的原始许可证和引用要求。平台直接使用的 Python 与 JavaScript 软件包也分别按其 MIT、BSD、Apache、LGPL 或其他许可证声明。完整清单随源码仓库维护，后续加入依赖时同步更新。
-          </p>
           <a
             className="text-link"
             href="https://github.com/Timteapot/Re3D-platform/blob/main/THIRD_PARTY_NOTICES.md"
             rel="noreferrer"
             target="_blank"
           >
-            查看第三方声明源文件
+            完整第三方声明
           </a>
           {" · "}
           <a className="text-link" href="/third-party/three-LICENSE.txt">
             查看 Three.js 许可证
           </a>
+          <p>
+            首页的 <i lang="en">Littlest Tokyo</i> 由 Glen Fox 创作，按 CC BY 4.0 授权。Palace187 由 Re3D C 路线从 NSVF 的 187 张合成视图重建，原作是 Mikel007 的 <i lang="en">Chinese palace</i>（CC BY-NC-SA）。Avocado 和 Antique Camera 分别由 Microsoft 和 UX3D 提供，收录在 Khronos 的 glTF 样本集中。英文字体 Archivo 按 SIL OFL 1.1 授权。
+          </p>
+          <a className="text-link" href="/visuals/littlest-tokyo-credits.txt">Littlest Tokyo 署名</a>
+          {" · "}
+          <a className="text-link" href="/visuals/palace187-home-credits.txt">Palace187 来源与署名</a>
+          {" · "}
+          <a className="text-link" href="/visuals/avocado-credits.txt">Avocado 署名</a>
+          {" · "}
+          <a className="text-link" href="/visuals/antique-camera-credits.txt">Antique Camera 署名</a>
+          {" · "}
+          <a className="text-link" href="/third-party/archivo-OFL.txt">字体许可证</a>
         </div>
       </section>
     </main>

@@ -4,6 +4,12 @@ import { Link } from "react-router-dom";
 
 import { ApiError } from "../api/http";
 import { useAuth } from "../auth/AuthContext";
+import { readingMotion } from "../components/usePageMotion";
+import { defaultSelection } from "../jobs/branches";
+import { RoutePicker } from "../jobs/RoutePicker";
+import { PhotoSelection } from "../jobs/PhotoSelection";
+import { statusLabels } from "../jobs/jobStatus";
+import { WorkbenchIcon } from "../jobs/WorkbenchIcon";
 import {
   cancelUpload,
   createUpload,
@@ -29,22 +35,6 @@ const ACTIVE_STATUSES = new Set([
   "validating_output",
   "evaluating",
 ]);
-
-const statusLabels: Record<string, string> = {
-  queued: "排队中",
-  preparing: "准备中",
-  sfm: "相机位姿",
-  dense_reconstruction: "稠密重建",
-  meshing: "网格生成",
-  texturing: "纹理生成",
-  validating_output: "产物校验",
-  evaluating: "自动评估",
-  succeeded: "已完成",
-  cancelled: "已取消",
-  failed_input: "输入失败",
-  failed_pipeline: "管线失败",
-  failed_evaluation: "评估失败",
-};
 
 function readableError(error: unknown): string {
   if (error instanceof DOMException && error.name === "AbortError") {
@@ -86,6 +76,7 @@ export function WorkspacePage() {
   const [batchTotal, setBatchTotal] = useState(0);
   const [uploadSession, setUploadSession] = useState<UploadSession | null>(null);
   const [latestJob, setLatestJob] = useState<Job | null>(null);
+  const [routes, setRoutes] = useState(() => defaultSelection("standard"));
   const [verificationSending, setVerificationSending] = useState(false);
   const [verificationNotice, setVerificationNotice] = useState<string | null>(null);
   const [verificationError, setVerificationError] = useState<string | null>(null);
@@ -150,9 +141,6 @@ export function WorkspacePage() {
     onSuccess: (session) => {
       setUploadSession(session);
       setFiles([]);
-      setOperationNotice(
-        `已验证 ${session.image_count} 张服务端图片，可继续添加、删除或提交。`,
-      );
     },
     onSettled: () => {
       uploadAbort.current = null;
@@ -179,9 +167,10 @@ export function WorkspacePage() {
   });
 
   const submitDraft = useMutation({
-    mutationFn: (uploadId: string) => submitUpload(auth.request, uploadId),
+    mutationFn: (uploadId: string) => submitUpload(auth.request, uploadId, routes),
     onSuccess: (job) => {
       setLatestJob(job);
+      setRoutes(defaultSelection("standard"));
       setUploadSession(null);
       setFiles([]);
       draftKey.current = crypto.randomUUID();
@@ -199,6 +188,7 @@ export function WorkspacePage() {
       return cancelUpload(auth.request, uploadId);
     },
     onSuccess: (cancelled) => {
+      setRoutes(defaultSelection("standard"));
       setUploadSession(null);
       setFiles([]);
       setBatchTotal(0);
@@ -283,39 +273,50 @@ export function WorkspacePage() {
       storageQuota.data.job_reservation_bytes <= storageQuota.data.quota_bytes;
   const canSubmit =
     emailVerified && uploadSession !== null && uploadSession.image_count >= 3 &&
-    hasSubmissionQuota && !busy;
+    files.length === 0 && hasSubmissionQuota && routes.branches.length > 0 && !busy;
   const progress =
     batchTotal > 0 ? Math.round((uploadedCount / batchTotal) * 100) : 0;
-  const displayedLatestJob = latestJob
-    ? jobs.data?.find((job) => job.job_id === latestJob.job_id) ?? latestJob
-    : null;
+  const recentJobs = jobs.data ?? [];
+  // Show a successful submission immediately while the list is refreshing.
+  const shownJobs = latestJob && !recentJobs.some((job) => job.job_id === latestJob.job_id)
+    ? [latestJob, ...recentJobs]
+    : recentJobs;
 
   return (
-    <main className="page workspace-page">
+    <main className="page workspace-page" ref={readingMotion}>
       <header className="workspace-header">
-        <div>
-          <p className="eyebrow">RECONSTRUCTION WORKSPACE</p>
-          <h1>你好，{auth.user?.username}</h1>
-          <p>上传真实 JPEG/PNG 输入并创建重建任务。开发环境默认使用模拟消费者，生产环境由服务端强制使用真实 Re3D；任务详情会明确标识执行模式。</p>
-        </div>
-        <span className="session-state">
-          <i aria-hidden="true" /> 会话有效
-        </span>
+        <h1 data-route-reveal="title">重建工作台</h1>
+        {storageQuota.data ? (
+          <div className="storage-quota" aria-live="polite">
+            <div>
+              <strong>账号存储 {formatBytes(storageQuota.data.used_bytes)} / {formatBytes(storageQuota.data.quota_bytes)}</strong>
+              <span>剩余 {formatBytes(storageQuota.data.remaining_bytes)}</span>
+            </div>
+            <progress
+              aria-label="账号存储用量"
+              max={storageQuota.data.quota_bytes}
+              value={Math.min(storageQuota.data.used_bytes, storageQuota.data.quota_bytes)}
+            >
+              {storageQuota.data.used_bytes} / {storageQuota.data.quota_bytes}
+            </progress>
+            <small>提交任务将预留 {formatBytes(storageQuota.data.job_reservation_bytes)}，清理完成后释放。</small>
+          </div>
+        ) : null}
       </header>
 
       {!emailVerified ? (
         <section className="verification-banner" aria-labelledby="verification-heading">
           <div>
-            <p className="eyebrow">ACTION REQUIRED</p>
             <h2 id="verification-heading">验证邮箱后再创建任务</h2>
             <p>
-              当前账号可以查看和取消已有任务，但上传图片、提交输入和创建新任务已锁定。验证邮件将发送至 {auth.user?.email}。
+              验证邮件将发送至 {auth.user?.email}。已有任务仍可查看或取消。
             </p>
           </div>
           <button
             className="button primary"
             type="button"
             disabled={verificationSending}
+            aria-busy={verificationSending}
             onClick={() => {
               setVerificationSending(true);
               setVerificationNotice(null);
@@ -335,31 +336,21 @@ export function WorkspacePage() {
 
       <section className="workspace-grid">
         <article className="workspace-card upload-card">
-          <div className="card-label">INPUT</div>
-          <h2>管理多视图输入</h2>
-          <p>支持 JPEG、PNG，3–300 张，单张最大 25 MB、合计最大 1 GiB。图片先验证并保留在可修改上传中，确认后再冻结并入队。</p>
-          {storageQuota.data ? (
-            <div className="storage-quota" aria-live="polite">
-              <div>
-                <strong>账号存储 {formatBytes(storageQuota.data.used_bytes)} / {formatBytes(storageQuota.data.quota_bytes)}</strong>
-                <span>剩余 {formatBytes(storageQuota.data.remaining_bytes)}</span>
-              </div>
-              <progress
-                max={storageQuota.data.quota_bytes}
-                value={Math.min(storageQuota.data.used_bytes, storageQuota.data.quota_bytes)}
-              >
-                {storageQuota.data.used_bytes} / {storageQuota.data.quota_bytes}
-              </progress>
-              <small>提交任务将预留 {formatBytes(storageQuota.data.job_reservation_bytes)}，清理完成后释放。</small>
-            </div>
-          ) : null}
-          <label className={`file-picker${emailVerified ? "" : " disabled"}`} htmlFor="reconstruction-images">
-            <span>{emailVerified ? "选择一批图片" : "邮箱验证后开放图片上传"}</span>
-            <small>{emailVerified ? "可分批添加；磁盘名称由平台生成" : "现有任务仍可正常查看"}</small>
+          <h2 data-route-reveal="lead">创建任务</h2>
+          <RoutePicker value={routes} onChange={setRoutes} disabled={busy} />
+          <label className={`file-picker${busy || !emailVerified ? " disabled" : ""}`} htmlFor="reconstruction-images">
+            <span id="workspace-image-action">{emailVerified ? "选择照片" : "验证邮箱后可选择照片"}</span>
+            <WorkbenchIcon kind="add" />
+            <small id="workspace-image-requirements">
+              同场景多视角照片，可分批添加。<br />
+              JPEG / PNG，<span>3–300 张</span>，<span>单张 ≤ 25 MB</span>，<span>合计 ≤ 1 GiB</span>
+            </small>
           </label>
           <input
             className="visually-hidden"
             id="reconstruction-images"
+            aria-labelledby="workspace-image-action"
+            aria-describedby="workspace-image-requirements"
             type="file"
             accept="image/jpeg,image/png,.jpg,.jpeg,.png"
             multiple
@@ -367,18 +358,15 @@ export function WorkspacePage() {
             onChange={selectFiles}
           />
 
-          {files.length > 0 ? (
+          {files.length > 0 && !uploadFiles.isPending ? (
             <div className="selection-summary" aria-live="polite">
               <strong>待上传 {files.length} 张</strong>
               <span>合计 {formatBytes(totalBytes)}</span>
-              <ul>
-                {files.slice(0, 4).map((file) => (
-                  <li key={`${file.name}-${file.size}-${file.lastModified}`}>
-                    <span>{file.name}</span><small>{formatBytes(file.size)}</small>
-                  </li>
-                ))}
-                {files.length > 4 ? <li>另有 {files.length - 4} 张图片</li> : null}
-              </ul>
+              <PhotoSelection
+                files={files}
+                disabled={busy}
+                onRemove={(index) => setFiles((current) => current.filter((_, i) => i !== index))}
+              />
             </div>
           ) : null}
 
@@ -388,7 +376,7 @@ export function WorkspacePage() {
                 <strong>服务端已验证 {uploadSession.image_count} 张</strong>
                 <span>{formatBytes(uploadSession.total_bytes)}</span>
               </div>
-              {uploadSession.images.length ? (
+              {uploadSession.images.length > 0 && (
                 <ul>
                   {uploadSession.images.map((image) => (
                     <li key={image.id}>
@@ -401,6 +389,7 @@ export function WorkspacePage() {
                       <button
                         type="button"
                         disabled={busy}
+                        aria-label={`删除 ${image.original_name}`}
                         onClick={() => deleteImage.mutate(image.id)}
                       >
                         删除
@@ -408,8 +397,6 @@ export function WorkspacePage() {
                     </li>
                   ))}
                 </ul>
-              ) : (
-                <p>会话已创建，尚未保存图片。</p>
               )}
             </div>
           ) : null}
@@ -433,7 +420,7 @@ export function WorkspacePage() {
           {uploadFiles.isPending ? (
             <div className="upload-progress" aria-live="polite">
               <div><span>上传并校验</span><strong>{uploadedCount}/{batchTotal}</strong></div>
-              <progress max={100} value={progress}>{progress}%</progress>
+              <progress aria-label="上传并校验" max={100} value={progress}>{progress}%</progress>
             </div>
           ) : null}
 
@@ -442,24 +429,29 @@ export function WorkspacePage() {
               className="button secondary"
               type="button"
               disabled={!canUpload}
+              aria-busy={uploadFiles.isPending}
               onClick={() => uploadFiles.mutate(files)}
             >
+              <WorkbenchIcon kind="upload" />
               {uploadFiles.isPending ? "正在上传…" : "上传所选图片"}
             </button>
             <button
               className="button primary"
               type="button"
               disabled={!canSubmit}
+              aria-busy={submitDraft.isPending}
               onClick={() => {
                 if (uploadSession) submitDraft.mutate(uploadSession.upload_id);
               }}
             >
-              {submitDraft.isPending ? "正在提交…" : "冻结输入并创建重建任务"}
+              {submitDraft.isPending ? "正在提交…" : "锁定照片并创建任务"}
+              <WorkbenchIcon kind="next" />
             </button>
             {uploadSession ? (
               <button
                 className="button danger"
                 type="button"
+                aria-busy={cancelDraft.isPending}
                 disabled={
                   cancelDraft.isPending ||
                   deleteImage.isPending ||
@@ -479,75 +471,53 @@ export function WorkspacePage() {
           {uploadSession && uploadSession.image_count < 3 ? (
             <p className="upload-hint">还需至少 {3 - uploadSession.image_count} 张有效图片才能提交。</p>
           ) : null}
+          {uploadSession && files.length > 0 && !busy ? (
+            <p className="upload-hint">还有 {files.length} 张待上传。请先上传或移除这些照片，再锁定任务。</p>
+          ) : null}
           {!hasSubmissionQuota ? (
             <p className="upload-hint">当前剩余配额不足以预留一个重建任务。</p>
           ) : null}
-          <p className="privacy-note">图片可能包含 EXIF 位置信息；当前版本不会主动清除元数据，仅用于本机开发验证。</p>
+          <p className="privacy-note">上传会保留照片的 EXIF 元数据，其中可能包含位置。</p>
         </article>
 
-        <article className="workspace-card">
-          <div className="card-label">PIPELINE</div>
-          <h2>任务执行状态</h2>
-          {displayedLatestJob ? (
-            <div className="latest-job" role="status">
-              <span className="status-pill">
-                {statusLabels[displayedLatestJob.status] ?? displayedLatestJob.status}
-              </span>
-              <strong>{displayedLatestJob.job_id}</strong>
-              <p>
-                任务已进入数据库队列，独立 Worker 将按
-                {displayedLatestJob.execution_mode === "real" ? "真实 Re3D" : "模拟"}
-                模式执行；页面会定期读取最新状态。
-              </p>
-              <Link className="text-link" to={`/workspace/jobs/${displayedLatestJob.job_id}`}>查看任务详情</Link>
-            </div>
-          ) : (
-            <ol className="stage-list">
-              {[
-                "图片上传与解码校验",
-                "不可变输入清单",
-                "三分支重建执行",
-                "结构评估报告",
-              ].map((stage, index) => (
-                <li key={stage}><span>{String(index + 1).padStart(2, "0")}</span>{stage}</li>
-              ))}
-            </ol>
-          )}
-        </article>
-
-        <article className="workspace-card wide">
-          <div className="card-label">RECENT JOBS</div>
+        <article className="workspace-card recent-jobs">
           <div className="jobs-heading">
-            <h2>最近任务</h2>
+            <h2 data-route-reveal="detail">最近任务</h2>
             <button
               type="button"
               onClick={() => void jobs.refetch()}
               disabled={jobs.isFetching}
+              aria-busy={jobs.isFetching}
             >
+              <WorkbenchIcon kind="refresh" />
               刷新
             </button>
           </div>
-          {jobs.isError ? (
-            <div className="form-notice error">{readableError(jobs.error)}</div>
-          ) : jobs.data?.length ? (
+          {jobs.isError && <div className="form-notice error" role="alert">{readableError(jobs.error)}</div>}
+          {shownJobs.length > 0 ? (
             <div className="job-list">
-              {jobs.data.map((job) => (
-                <article key={job.job_id}>
+              {shownJobs.map((job) => (
+                <article key={job.job_id} data-status={job.status}>
                   <div>
-                    <strong>{job.job_id}</strong>
+                    <strong title={job.job_id}>{job.job_id}</strong>
                     <span>{new Date(job.created_at).toLocaleString("zh-CN")}</span>
                   </div>
                   <div className="job-status">
                     <span>{job.execution_mode === "simulated" ? "模拟" : "真实"}</span>
-                    <strong>{statusLabels[job.status] ?? job.status}</strong>
+                    <strong aria-live={job.job_id === latestJob?.job_id ? "polite" : undefined}>
+                      {statusLabels[job.status] ?? job.status}
+                    </strong>
                     <small>{job.progress}%</small>
-                    <Link to={`/workspace/jobs/${job.job_id}`}>查看详情</Link>
+                    <Link to={`/workspace/jobs/${job.job_id}`} aria-label={`查看详情 ${job.job_id}`}>
+                      查看详情 <WorkbenchIcon kind="next" />
+                    </Link>
                   </div>
+                  <progress aria-label={`任务 ${job.job_id} 进度`} max={100} value={job.progress} />
                 </article>
               ))}
             </div>
           ) : (
-            <p className="empty-state">尚无任务。验证至少三张图片后即可建立第一条开发任务。</p>
+            !jobs.isError && <p className="empty-state">{jobs.isLoading ? "正在读取任务…" : "暂无任务。"}</p>
           )}
         </article>
       </section>

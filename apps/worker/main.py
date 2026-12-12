@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Protocol
 
+from backend.branches import BRANCHES
 from backend.db.errors import SchedulerError
 from backend.db.queue import JobQueue
 from backend.db.runtime import (
@@ -48,14 +49,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Re3D Platform development worker")
     subparsers = parser.add_subparsers(dest="command", required=True)
     simulate = subparsers.add_parser(
-        "simulate", description="Run the contract-valid three-branch simulator"
+        "simulate", description="Simulate the branches selected in the task request"
     )
     simulate.add_argument("--job-id", required=True)
     simulate.add_argument("--data-root")
     simulate.add_argument("--worker-id")
     simulate.add_argument(
         "--crash-after-branch",
-        choices=["A-v4", "B-v2", "C"],
+        choices=BRANCHES,
         help="Development-only recovery test hook",
     )
     real_dry_run = subparsers.add_parser(
