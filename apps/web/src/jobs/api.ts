@@ -61,6 +61,11 @@ export interface Job {
   reused: boolean;
 }
 
+export type SubmittedJob = Pick<
+  Job,
+  "job_id" | "status" | "execution_mode" | "progress" | "created_at" | "queued_at"
+>;
+
 export interface JobInputSummary {
   image_count: number;
   total_bytes: number;
@@ -183,11 +188,11 @@ export function cancelUpload(
 export function submitUpload(
   request: AuthorizedRequest,
   uploadId: string,
-  selection?: RouteSelection,
-): Promise<Job> {
-  return request<Job>(`/api/v1/uploads/${uploadId}/submit`, {
+  options: RouteSelection & { execution_mode: Job["execution_mode"] },
+): Promise<SubmittedJob> {
+  return request<SubmittedJob>(`/api/v1/uploads/${uploadId}/submit`, {
     method: "POST",
-    ...(selection ? { body: JSON.stringify(selection) } : {}),
+    body: JSON.stringify(options),
   });
 }
 

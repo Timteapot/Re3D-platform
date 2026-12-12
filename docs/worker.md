@@ -12,7 +12,9 @@ Worker 包含相互隔离的模拟消费者和真实消费者。模拟消费者�
 
 真实 dry-run 要求 `execution_mode: real`，v1.2.0 按选择调用 `scripts/run_local_pipeline.py` 或 `backend/re3d_adapter/shared_da3_driver.py` 的 `--dry-run` 模式，只打印预期命令，不运行 COLMAP、模型或 OpenMVS。它生成预检报告，不生成 `pipeline-result.json`，因此不能被解释为重建成功。
 
-真实队列执行使用独立命令 `run-real-queued-once` 或持续的 `run-real-queued-loop`。没有该显式命令时，模拟 Worker 不会领取 real 任务。开发/测试环境的网页提交默认为 simulated，real 可由开发 API 显式请求；restricted/production 上传提交由服务端强制为 real。
+工作台上传图片不会启动计算。点击「提交真实重建」后，普通任务和选型任务都以 `execution_mode=real` 入队。锁定照片后需由 `run-real-queued-once` 或持续运行的 `run-real-queued-loop` 领取任务，模拟 Worker 不会领取这些任务。
+
+直接调用上传提交 API 时，development/test 省略 `execution_mode` 默认使用 `simulated`，供联调使用。restricted/production 仅允许 `real`。
 
 持续真实 Worker 会在进入队列循环前执行一次运行时预检；该检查不是每个任务的硬容量隔离。`baseline` 用于受限部署和小样本开发；`gpu-large-100`、`gpu-large-150`、`gpu-large-300` 定义不同规模的实验准入。实验性 `gpu-large-300` 要求 64 GiB 任务预留、75 GiB 数据盘安全线、至少 14 GiB 总显存和 12 GiB 启动空闲显存。固定管线的 MapAnything `batch_size=4` 不随执行档改变。详细合同见 [`worker-execution-profiles.md`](worker-execution-profiles.md)。
 

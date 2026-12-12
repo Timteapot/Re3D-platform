@@ -2,7 +2,9 @@
 
 ## 1. 当前实现范围
 
-上传接口在 development、test、restricted 和 production 环境注册并接收真实 JPEG/PNG 图片。development/test 提交不带请求体时使用 `execution_mode=simulated`，也可显式提交 `{"execution_mode":"real"}`；restricted/production 不带请求体时由服务端强制使用 `real`，显式请求 `simulated` 会被拒绝。客户端不能决定受限部署或生产任务是否绕过真实 Re3D。
+上传接口接收 JPEG/PNG 图片，上传本身不会启动重建。在工作台点击「提交真实重建」时，普通任务和选型任务均显式提交 `execution_mode=real`，由服务端锁定照片并入队，等待真实 Worker 领取。
+
+直接调用提交 API 时，development/test 省略 `execution_mode` 默认创建模拟任务，便于联调。restricted/production 仅允许 `real`，省略字段时使用 `real`，显式请求 `simulated` 会被拒绝。
 
 | 方法 | 路径 | 作用 |
 |---|---|---|
@@ -22,7 +24,7 @@
 `POST /api/v1/uploads/{upload_id}/submit` 的请求体可以省略。普通任务（`standard`）默认选择 A-v4、B-v2、C，选型任务（`selection`）默认增加 DA3-Large-1.1。两种任务均可显式选择一到四条不重复的路线。例如，仅比较 C 与 DA3 时提交以下 JSON。
 
 ```json
-{"task_mode": "selection", "branches": ["C", "DA3-Large-1.1"]}
+{"execution_mode": "real", "task_mode": "selection", "branches": ["C", "DA3-Large-1.1"]}
 ```
 
 服务端按固定顺序保存路线。重复提交同一上传会话时，任务类型、执行模式和路线组合必须与已提交请求一致。选型任务不自动推荐优胜路线，也不会改变[执行模式限制](job-api.md)。

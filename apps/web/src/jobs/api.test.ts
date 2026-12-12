@@ -46,9 +46,9 @@ describe("job upload API", () => {
     expect(request).toHaveBeenCalledWith("/api/v1/uploads/quota");
   });
 
-  it("posts the selected task mode and only its requested routes", async () => {
+  it("posts an explicit real job with the selected task mode and routes", async () => {
     const request = vi.fn().mockResolvedValue({});
-    const selection = { task_mode: "selection", branches: ["C", "DA3-Large-1.1"] } as const;
+    const selection = { execution_mode: "real", task_mode: "selection", branches: ["C", "DA3-Large-1.1"] } as const;
     await submitUpload(request, upload.upload_id, { ...selection, branches: [...selection.branches] });
     expect(request).toHaveBeenCalledWith(`/api/v1/uploads/${upload.upload_id}/submit`, {
       method: "POST",
@@ -72,13 +72,15 @@ describe("job upload API", () => {
     expect((attached as File).size).toBe(file.size);
   });
 
-  it("submits only the server-side upload identifier", async () => {
+  it("keeps an explicit simulated request available for development clients", async () => {
     const request = vi.fn().mockResolvedValue({ status: "queued" });
-    await submitUpload(request, upload.upload_id);
+    await submitUpload(request, upload.upload_id, {
+      execution_mode: "simulated", task_mode: "standard", branches: ["C"],
+    });
 
     expect(request).toHaveBeenCalledWith(
       `/api/v1/uploads/${upload.upload_id}/submit`,
-      { method: "POST" },
+      { method: "POST", body: JSON.stringify({ execution_mode: "simulated", task_mode: "standard", branches: ["C"] }) },
     );
   });
 
