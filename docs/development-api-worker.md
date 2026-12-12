@@ -23,7 +23,7 @@ API 进程不执行重建，只负责校验请求、创建任务文件和写队�
 
 所有任务接口都必须使用 Bearer access token，服务端从令牌和数据库取得内部用户 ID，不再接受客户端提交的 `user_id`。上传和任务创建还会在服务端检查邮箱验证状态。稳定路由已经具备生产环境注册边界，单用户存储配额、成功任务三层 30 天保留和普通 API 来源 IP 请求频率限制也已接入；但任务预留值实测校准、目标服务器保留策略验收、边缘流量防护和公网代理加固仍未完成，因此还不能暴露到公开互联网。
 
-`simulated-jobs` 接口生成平台开发字节；稳定上传接口保存并校验真实 JPEG/PNG。development/test 上传默认提交 simulated，也可显式提交 real；restricted/production 只允许 real。模拟 GLB 是格式合法的空场景，不包含网格、材质或纹理，其评估报告将整体状态写为 `not_available`、分数写为 `null`，只把文件完整性标为通过，不生成真实质量结论。
+`simulated-jobs` 接口生成平台开发字节；稳定上传接口保存并校验真实 JPEG/PNG。开发和测试环境直接调用提交 API 时，省略 `execution_mode` 默认创建 `simulated` 任务，供联调使用。restricted/production 只允许 `real`。模拟 GLB 是格式合法的空场景，不包含网格、材质或纹理，其评估报告将整体状态写为 `not_available`、分数写为 `null`，只把文件完整性标为通过，不生成真实质量结论。
 
 ## 3. 初始化项目虚拟环境
 
@@ -151,6 +151,8 @@ Invoke-RestMethod `
 
 成功任务的详情响应为每个产物提供受控 `download_url`。浏览器仍使用带 `Authorization` 请求头的 Fetch 获取二进制 Blob，再触发本地保存，不把 access token 放进查询参数或普通链接。服务端只接受任务已选择的 A-v4/B-v2/C/DA3-Large-1.1 和 glb/obj/mtl/texture 选择器，并在返回文件前复核所有权、成功终态、契约路径、大小和 SHA-256。完整边界见 [`artifact-downloads.md`](artifact-downloads.md)。
 
+网页上传图片不会触发计算。点击「提交真实重建」后，普通任务与选型任务都显式提交 `execution_mode=real`。照片锁定后由真实 Worker 领取任务。提交成功时，点击卡片中的「查看任务进度」可检查排队和执行状态。
+
 提交支持 `task_mode` 和 `branches`。普通任务（`standard`）默认 A-v4、B-v2、C，选型任务（`selection`）默认再包含 DA3-Large-1.1。显式选择时，两种任务均支持四条路线的任意非空无重复组合。选型任务展示各路线的结果，不自动选优。
 
 以默认普通模拟任务为例，任务目录包含：
@@ -181,7 +183,7 @@ Re3D-data/jobs/<job_uuid>/
 | POST | `/api/v1/uploads/{upload_id}/images` | 上传并校验一张 JPEG/PNG |
 | DELETE | `/api/v1/uploads/{upload_id}/images/{image_id}` | 删除未提交上传中的一张图片 |
 | POST | `/api/v1/uploads/{upload_id}/cancel` | 取消未提交上传并清理任务目录 |
-| POST | `/api/v1/uploads/{upload_id}/submit` | 复核输入并创建队列任务；development/test 默认 simulated，可显式 real；restricted/production 强制 real |
+| POST | `/api/v1/uploads/{upload_id}/submit` | 复核输入并创建队列任务。网页显式提交 `real`，仅 development/test 的 API 允许模拟联调 |
 | GET | `/api/v1/jobs` | 列出当前用户最近的任务 |
 | POST | `/api/v1/development/simulated-jobs` | 以当前登录用户创建幂等模拟任务 |
 | GET | `/api/v1/jobs/{job_id}` | 查询当前用户的任务 |

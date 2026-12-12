@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { ApiError } from "../api/http";
 import { useAuth } from "../auth/AuthContext";
 import { readingMotion } from "../components/usePageMotion";
-import { defaultSelection } from "../jobs/branches";
+import { defaultSelection, MODE_LABELS, type RouteSelection } from "../jobs/branches";
 import { RoutePicker } from "../jobs/RoutePicker";
 import { PhotoSelection } from "../jobs/PhotoSelection";
 import { statusLabels } from "../jobs/jobStatus";
@@ -18,7 +18,6 @@ import {
   listJobs,
   submitUpload,
   uploadImage,
-  type Job,
   type UploadSession,
 } from "../jobs/api";
 
@@ -49,7 +48,13 @@ function readableError(error: unknown): string {
       return "账号存储配额不足。请删除未提交图片，或等待已有任务按保留策略清理。";
     }
     if (error.status === 507) return "服务器存储安全余量不足，请稍后再试。";
+    if (error.status === 409 && error.message.startsWith("upload was already submitted")) {
+      return "这批照片已提交，无法更改执行方式或路线。请在最近任务中查看原任务。";
+    }
     if (error.status === 409) return `上传冲突：${error.message}`;
+    if (error.status === 422 && error.message === "execution mode is unavailable in this environment") {
+      return "当前环境不支持真实重建。已上传的照片仍可保留，请检查任务服务配置。";
+    }
     if (error.status === 422) return `图片未通过校验：${error.message}`;
     return error.message;
   }
@@ -75,7 +80,6 @@ export function WorkspacePage() {
   const [uploadedCount, setUploadedCount] = useState(0);
   const [batchTotal, setBatchTotal] = useState(0);
   const [uploadSession, setUploadSession] = useState<UploadSession | null>(null);
-  const [latestJob, setLatestJob] = useState<Job | null>(null);
   const [routes, setRoutes] = useState(() => defaultSelection("standard"));
   const [verificationSending, setVerificationSending] = useState(false);
   const [verificationNotice, setVerificationNotice] = useState<string | null>(null);
@@ -167,16 +171,14 @@ export function WorkspacePage() {
   });
 
   const submitDraft = useMutation({
-    mutationFn: (uploadId: string) => submitUpload(auth.request, uploadId, routes),
-    onSuccess: (job) => {
-      setLatestJob(job);
+    mutationFn: ({ uploadId, selection }: { uploadId: string; selection: RouteSelection }) =>
+      submitUpload(auth.request, uploadId, { ...selection, execution_mode: "real" }),
+    onSuccess: () => {
+      setOperationNotice(null);
       setRoutes(defaultSelection("standard"));
       setUploadSession(null);
       setFiles([]);
       draftKey.current = crypto.randomUUID();
-      setOperationNotice(
-        `输入已冻结，任务已进入${job.execution_mode === "real" ? "真实 Re3D" : "模拟"}队列。`,
-      );
       void queryClient.invalidateQueries({ queryKey: ["jobs", auth.user?.id] });
       refreshStorageQuota();
     },
@@ -214,6 +216,7 @@ export function WorkspacePage() {
     }
     const selected = Array.from(event.target.files ?? []);
     uploadFiles.reset();
+    submitDraft.reset();
     setUploadedCount(0);
     setOperationNotice(null);
     if (selected.length > MAX_IMAGES) {
@@ -277,6 +280,8 @@ export function WorkspacePage() {
   const progress =
     batchTotal > 0 ? Math.round((uploadedCount / batchTotal) * 100) : 0;
   const recentJobs = jobs.data ?? [];
+  const latestJob = submitDraft.data;
+  const submittedRoutes = submitDraft.variables?.selection;
   // Show a successful submission immediately while the list is refreshing.
   const shownJobs = latestJob && !recentJobs.some((job) => job.job_id === latestJob.job_id)
     ? [latestJob, ...recentJobs]
@@ -416,6 +421,21 @@ export function WorkspacePage() {
               {operationNotice}
             </div>
           ) : null}
+          {latestJob && submittedRoutes && (
+            <div
+              className={`form-notice submission-receipt ${latestJob.execution_mode === "real" ? "success" : "error"}`}
+              role={latestJob.execution_mode === "real" ? "status" : "alert"}
+            >
+              <span>
+                {latestJob.execution_mode !== "real"
+                  ? "服务端返回了模拟任务，未启动真实重建。请先核对任务详情。"
+                  : latestJob.status === "queued"
+                    ? `照片已锁定，${MODE_LABELS[submittedRoutes.task_mode]}已进入真实重建队列（${submittedRoutes.branches.length} 条路线）。`
+                    : `照片已锁定，真实重建任务当前状态为“${statusLabels[latestJob.status] ?? latestJob.status}”。`}
+              </span>
+              <Link className="text-link" to={`/workspace/jobs/${latestJob.job_id}`}>查看任务进度</Link>
+            </div>
+          )}
 
           {uploadFiles.isPending ? (
             <div className="upload-progress" aria-live="polite">
@@ -424,6 +444,13 @@ export function WorkspacePage() {
             </div>
           ) : null}
 
+          {!latestJob && (
+            <p className="reconstruction-note" id="reconstruction-note" aria-live="polite">
+              {canSubmit
+                ? `提交后将锁定 ${uploadSession.image_count} 张照片，按所选的 ${routes.branches.length} 条路线进行 GPU 重建。`
+                : "上传只保存并校验照片。提交真实重建后，任务将排队使用 GPU。"}
+            </p>
+          )}
           <div className="upload-actions">
             <button
               className="button secondary"
@@ -440,11 +467,12 @@ export function WorkspacePage() {
               type="button"
               disabled={!canSubmit}
               aria-busy={submitDraft.isPending}
+              aria-describedby={latestJob ? undefined : "reconstruction-note"}
               onClick={() => {
-                if (uploadSession) submitDraft.mutate(uploadSession.upload_id);
+                if (canSubmit) submitDraft.mutate({ uploadId: uploadSession.upload_id, selection: routes });
               }}
             >
-              {submitDraft.isPending ? "正在提交…" : "锁定照片并创建任务"}
+              {submitDraft.isPending ? "正在提交…" : "提交真实重建"}
               <WorkbenchIcon kind="next" />
             </button>
             {uploadSession ? (

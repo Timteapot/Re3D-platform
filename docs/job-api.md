@@ -21,11 +21,13 @@
 
 ## 环境边界
 
+网页工作台的普通任务和选型任务都会在[提交上传会话](image-uploads.md)时显式发送 `execution_mode=real`。下表的默认值仅适用于调用方省略该字段的情况。
+
 | 接口组 | development/test | restricted | production |
 |---|---|---|---|
 | `/api/v1/auth` | 已注册 | 已注册 | 已注册 |
 | `/api/v1/jobs` | 已注册 | 已注册 | 已注册 |
-| `/api/v1/uploads` | 默认 simulated，可显式 real | 只允许 real | 只允许 real |
+| `/api/v1/uploads` | 提交默认 `simulated`，可显式请求 `real` | 只允许 real | 只允许 real |
 | `/api/v1/development/simulated-jobs` | 已注册 | 不注册 | 不注册 |
 | `/api/v1/development/jobs` 兼容入口 | 已注册但不进入 OpenAPI | 不注册 | 不注册 |
 
